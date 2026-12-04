@@ -72,6 +72,10 @@ Use `SKIP_<STEP>=1` to disable individual bootstrap steps.
 | `SKIP_EXTRAS` | Extra tools |
 | `SKIP_PROFILE` | PowerShell profile linking |
 | `SKIP_LINK` (or `SKIP_STOW`) | Dotfile symlinks/junctions |
+| `SKIP_GIT_CONFIG` | All local Git configuration (`install/git-config.ps1`) |
+| `SKIP_GIT_SSH` | Windows OpenSSH `core.sshCommand` configuration |
+| `SKIP_GIT_SIGNING` | 1Password SSH commit signing |
+| `SKIP_GIT_CREDENTIALS` | GitHub credential helper |
 
 ::: warning
 Skipping `STOW` / `LINK` means your config files won't be updated. Only skip this if you manage symlinks manually.
@@ -92,26 +96,34 @@ reinstalled automatically on every machine. Do not use `npm install -g`.
 
 ## Git Identity
 
-Identity, signing key, and delta settings live in one file shared by every profile, `~/.config/git/dotfiles.gitconfig`; the default profile's `~/.gitconfig` includes it and adds its editor, ignore file, and aliases. The shared file includes `~/.gitconfig.local` for machine-specific overrides (this file is not tracked by git).
+Identity, signing key, and delta settings live in one file shared by every profile, `~/.config/git/dotfiles.gitconfig`; the default profile's `~/.gitconfig` includes it and adds its editor, ignore file, and aliases. The shared file includes `~/.gitconfig.local` for machine-specific overrides and `~/.gitconfig.accounts` (last) for multi-account `includeIf` routing. Both files are untracked.
 
 ```ini
-# ~/.gitconfig.local — add your own overrides here
+# ~/.gitconfig.local — machine-specific defaults
 [user]
     name = Your Name
     email = you@example.com
 ```
 
+```ini
+# ~/.gitconfig.accounts — per-directory / per-remote account overrides
+[includeIf "gitdir/i:~/Source/github.com/<username>/"]
+    path = ~/.gitconfig-<username>
+```
+
 ### Automatic Git Configuration
 
-Bootstrap auto-configures the following when the relevant tools are detected:
+Bootstrap (`install/git-config.sh` on Linux/macOS, `install/git-config.ps1` on Windows) auto-configures the following in `~/.gitconfig.local` when the relevant tools are detected:
 
 | Feature | Condition | Disable with |
 |---------|-----------|-------------|
+| **Windows OpenSSH for Git** | Windows `OpenSSH\ssh.exe` detected | `SKIP_GIT_SSH=1` |
 | **1Password SSH signing** | `op-ssh-sign` binary detected | `SKIP_GIT_SIGNING=1` |
 | **GitHub credential helper** | `gh` CLI detected | `SKIP_GIT_CREDENTIALS=1` |
 
+- **Windows OpenSSH for Git** — sets `core.sshCommand` to Windows OpenSSH so Git uses the 1Password Windows SSH agent pipe
 - **1Password SSH signing** — enables `gpg.format=ssh` for commit signing via 1Password's SSH agent
-- **GitHub credential helper** — sets `gh auth` as the HTTPS credential helper for seamless `git push`/`pull`
+- **GitHub credential helper** — sets `gh auth` as the HTTPS credential helper for GitHub, Gist, and any additional `gh`-authenticated hosts
 
 ## Adding New Config Modules
 
