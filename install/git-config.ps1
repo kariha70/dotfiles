@@ -12,7 +12,38 @@ if (-not $IsWindows) {
     throw "install/git-config.ps1 is intended for Windows hosts."
 }
 
-if (-not (Test-CommandExist -Name "git")) {
+# Pick up PATH entries added by winget installers earlier in this session.
+Update-SessionPath
+
+function Ensure-CommandOnPath {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Name,
+        [string[]]$FallbackPaths = @()
+    )
+
+    if (Test-CommandExist -Name $Name) {
+        return $true
+    }
+
+    foreach ($candidate in $FallbackPaths) {
+        if (-not [string]::IsNullOrWhiteSpace($candidate) -and (Test-Path -LiteralPath $candidate -PathType Leaf)) {
+            $dir = Split-Path -Parent $candidate
+            $env:Path = if ([string]::IsNullOrWhiteSpace($env:Path)) { $dir } else { "$env:Path;$dir" }
+            return (Test-CommandExist -Name $Name)
+        }
+    }
+
+    return $false
+}
+
+$gitFallbacks = @()
+if ($env:ProgramFiles) { $gitFallbacks += Join-Path -Path $env:ProgramFiles -ChildPath "Git\cmd\git.exe" }
+if (${env:ProgramFiles(x86)}) { $gitFallbacks += Join-Path -Path ${env:ProgramFiles(x86)} -ChildPath "Git\cmd\git.exe" }
+if ($env:LOCALAPPDATA) { $gitFallbacks += Join-Path -Path $env:LOCALAPPDATA -ChildPath "Programs\Git\cmd\git.exe" }
+
+if (-not (Ensure-CommandOnPath -Name "git" -FallbackPaths $gitFallbacks)) {
     Write-Step "Git not found; skipping local Git configuration."
     return
 }
@@ -66,9 +97,17 @@ if (Test-EnvFlag -Name "SKIP_GIT_SIGNING") {
 }
 
 # HTTPS credentials for GitHub, Gist, and any additional gh-authenticated hosts.
+$ghFallbacks = @()
+if ($env:ProgramFiles) { $ghFallbacks += Join-Path -Path $env:ProgramFiles -ChildPath "GitHub CLI\gh.exe" }
+if (${env:ProgramFiles(x86)}) { $ghFallbacks += Join-Path -Path ${env:ProgramFiles(x86)} -ChildPath "GitHub CLI\gh.exe" }
+if ($env:LOCALAPPDATA) {
+    $ghFallbacks += Join-Path -Path $env:LOCALAPPDATA -ChildPath "Programs\GitHub CLI\gh.exe"
+    $ghFallbacks += Join-Path -Path $env:LOCALAPPDATA -ChildPath "Microsoft\WinGet\Links\gh.exe"
+}
+
 if (Test-EnvFlag -Name "SKIP_GIT_CREDENTIALS") {
     Write-Step "Skipping GitHub credential helper (via SKIP_GIT_CREDENTIALS)."
-} elseif (Test-CommandExist -Name "gh") {
+} elseif (Ensure-CommandOnPath -Name "gh" -FallbackPaths $ghFallbacks) {
     Write-Step "Configuring the GitHub CLI as Git credential helper..."
     Set-LocalGitConfig -Key "credential.https://github.com.helper" -Value "!gh auth git-credential"
     Set-LocalGitConfig -Key "credential.https://gist.github.com.helper" -Value "!gh auth git-credential"
@@ -78,11 +117,8 @@ if (Test-EnvFlag -Name "SKIP_GIT_CREDENTIALS") {
     $savedGitConfigGlobal = if ($hadGitConfigGlobal) { $env:GIT_CONFIG_GLOBAL } else { $null }
     try {
         $PSNativeCommandUseErrorActionPreference = $false
-        & gh auth status *> $null
-        if ($LASTEXITCODE -eq 0) {
-            $env:GIT_CONFIG_GLOBAL = $gitLocal
-            & gh auth setup-git *> $null
-        }
+        $env:GIT_CONFIG_GLOBAL = $gitLocal
+        & gh auth setup-git *> $null
     } finally {
         if ($hadGitConfigGlobal) {
             $env:GIT_CONFIG_GLOBAL = $savedGitConfigGlobal

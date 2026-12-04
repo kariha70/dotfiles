@@ -49,9 +49,7 @@ elif command -v gh >/dev/null 2>&1; then
         set_local_git 'credential.https://github.com.helper' '!gh auth git-credential'
         set_local_git 'credential.https://gist.github.com.helper' '!gh auth git-credential'
     fi
-    if gh auth status >/dev/null 2>&1; then
-        GIT_CONFIG_GLOBAL="$GIT_LOCAL" gh auth setup-git >/dev/null 2>&1 || true
-    fi
+    GIT_CONFIG_GLOBAL="$GIT_LOCAL" gh auth setup-git >/dev/null 2>&1 || true
 else
     echo "GitHub CLI (gh) not found; skipping GitHub credential helper config."
 fi

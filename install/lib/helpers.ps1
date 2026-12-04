@@ -74,6 +74,44 @@ function Test-CommandExist {
     return $null -ne (Get-Command -Name $Name -ErrorAction SilentlyContinue)
 }
 
+function Update-SessionPath {
+    [CmdletBinding()]
+    param()
+
+    $seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    $merged = [System.Collections.Generic.List[string]]::new()
+
+    $sources = @(
+        $env:Path,
+        [Environment]::GetEnvironmentVariable("Path", "Machine"),
+        [Environment]::GetEnvironmentVariable("Path", "User")
+    )
+
+    foreach ($source in $sources) {
+        if ([string]::IsNullOrWhiteSpace($source)) {
+            continue
+        }
+
+        foreach ($entry in ($source -split ";")) {
+            $trimmed = $entry.Trim()
+            if ([string]::IsNullOrWhiteSpace($trimmed)) {
+                continue
+            }
+
+            $key = $trimmed.TrimEnd("\")
+            if ([string]::IsNullOrWhiteSpace($key)) {
+                $key = $trimmed
+            }
+
+            if ($seen.Add($key)) {
+                $merged.Add($trimmed)
+            }
+        }
+    }
+
+    $env:Path = $merged -join ";"
+}
+
 function Ensure-Directory {
     [CmdletBinding()]
     param(
@@ -568,6 +606,7 @@ function Update-WithWinget {
     )
 
     if ($result.ExitCode -eq 0) {
+        Update-SessionPath
         Write-Step "Upgraded $Name (or it was already current)."
         return $true
     }
@@ -626,6 +665,7 @@ function Install-WithWinget {
     $lastResult = Invoke-WingetCommand -Arguments $primaryArgs
     if ($lastResult.ExitCode -eq 0) {
         Add-WingetInstalledPackageId -Id $Id
+        Update-SessionPath
         Write-Step "Installed $displayName."
         return $true
     }
@@ -636,6 +676,7 @@ function Install-WithWinget {
         $lastResult = Invoke-WingetCommand -Arguments $machineArgs
         if ($lastResult.ExitCode -eq 0) {
             Add-WingetInstalledPackageId -Id $Id
+            Update-SessionPath
             Write-Step "Installed $displayName."
             return $true
         }
@@ -645,6 +686,7 @@ function Install-WithWinget {
     $lastResult = Invoke-WingetCommand -Arguments $baseArgs
     if ($lastResult.ExitCode -eq 0) {
         Add-WingetInstalledPackageId -Id $Id
+        Update-SessionPath
         Write-Step "Installed $displayName."
         return $true
     }
