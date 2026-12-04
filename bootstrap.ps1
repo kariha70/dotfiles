@@ -46,91 +46,96 @@ foreach ($step in $installerSteps) {
 
 if ((Test-EnvFlag -Name "SKIP_LINK") -or (Test-EnvFlag -Name "SKIP_STOW")) {
     Write-Step "Skipping link step (via SKIP_LINK/SKIP_STOW)."
-    Write-Step "Dotfiles bootstrap complete."
-    return
-}
-
-Write-Step "Linking Windows dotfiles..."
-
-$profilePath = ""
-if ($PROFILE.PSObject.Properties.Name -contains "CurrentUserCurrentHost") {
-    $profilePath = [string]$PROFILE.CurrentUserCurrentHost
 } else {
-    $profilePath = [string]$PROFILE
-}
+    Write-Step "Linking Windows dotfiles..."
 
-if ([string]::IsNullOrWhiteSpace($profilePath)) {
-    throw "Could not determine profile path from `$PROFILE."
-}
-
-$homePath = [Environment]::GetFolderPath("UserProfile")
-$localAppData = [Environment]::GetFolderPath("LocalApplicationData")
-$xdgDefaults = @{
-    XDG_CONFIG_HOME = Join-Path -Path $homePath -ChildPath ".config"
-    XDG_DATA_HOME = Join-Path -Path $homePath -ChildPath ".local\share"
-    XDG_CACHE_HOME = Join-Path -Path $homePath -ChildPath ".cache"
-    XDG_STATE_HOME = Join-Path -Path $homePath -ChildPath ".local\state"
-}
-
-foreach ($envName in $xdgDefaults.Keys) {
-    $userValue = [Environment]::GetEnvironmentVariable($envName, "User")
-    if ([string]::IsNullOrWhiteSpace($userValue)) {
-        [Environment]::SetEnvironmentVariable($envName, $xdgDefaults[$envName], "User")
+    $profilePath = ""
+    if ($PROFILE.PSObject.Properties.Name -contains "CurrentUserCurrentHost") {
+        $profilePath = [string]$PROFILE.CurrentUserCurrentHost
+    } else {
+        $profilePath = [string]$PROFILE
     }
-    if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($envName, "Process"))) {
-        [Environment]::SetEnvironmentVariable($envName, $xdgDefaults[$envName], "Process")
+
+    if ([string]::IsNullOrWhiteSpace($profilePath)) {
+        throw "Could not determine profile path from `$PROFILE."
+    }
+
+    $homePath = [Environment]::GetFolderPath("UserProfile")
+    $localAppData = [Environment]::GetFolderPath("LocalApplicationData")
+    $xdgDefaults = @{
+        XDG_CONFIG_HOME = Join-Path -Path $homePath -ChildPath ".config"
+        XDG_DATA_HOME = Join-Path -Path $homePath -ChildPath ".local\share"
+        XDG_CACHE_HOME = Join-Path -Path $homePath -ChildPath ".cache"
+        XDG_STATE_HOME = Join-Path -Path $homePath -ChildPath ".local\state"
+    }
+
+    foreach ($envName in $xdgDefaults.Keys) {
+        $userValue = [Environment]::GetEnvironmentVariable($envName, "User")
+        if ([string]::IsNullOrWhiteSpace($userValue)) {
+            [Environment]::SetEnvironmentVariable($envName, $xdgDefaults[$envName], "User")
+        }
+        if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($envName, "Process"))) {
+            [Environment]::SetEnvironmentVariable($envName, $xdgDefaults[$envName], "Process")
+        }
+    }
+
+    $xdgConfigHome = [Environment]::GetEnvironmentVariable("XDG_CONFIG_HOME", "Process")
+    $codeDataDirs = @(
+        (Join-Path -Path $homePath -ChildPath ".code-data\kariha70"),
+        (Join-Path -Path $homePath -ChildPath ".code-data\michag")
+    )
+    $timestamp = Get-CurrentTimestamp
+
+    foreach ($codeDataDir in $codeDataDirs) {
+        Ensure-Directory -Path $codeDataDir
+    }
+
+    $nvimTargets = @(
+        (Join-Path -Path $localAppData -ChildPath "nvim"),
+        (Join-Path -Path $xdgConfigHome -ChildPath "nvim")
+    ) | Select-Object -Unique
+
+    $linkMappings = @(
+        @{
+            Source = Join-Path -Path $DotfilesDir -ChildPath "windows/powershell/Microsoft.PowerShell_profile.ps1"
+            Target = $profilePath
+        },
+        @{
+            # Shared identity, signing key, and delta settings; .gitconfig includes it.
+            Source = Join-Path -Path $DotfilesDir -ChildPath "git/.config/git/dotfiles.gitconfig"
+            Target = Join-Path -Path $homePath -ChildPath ".config/git/dotfiles.gitconfig"
+        },
+        @{
+            Source = Join-Path -Path $DotfilesDir -ChildPath "git/.gitconfig"
+            Target = Join-Path -Path $homePath -ChildPath ".gitconfig"
+        },
+        @{
+            Source = Join-Path -Path $DotfilesDir -ChildPath "git/.gitignore_global"
+            Target = Join-Path -Path $homePath -ChildPath ".gitignore_global"
+        },
+        @{
+            Source = Join-Path -Path $DotfilesDir -ChildPath "windows/starship.toml"
+            Target = Join-Path -Path $homePath -ChildPath ".config/starship.toml"
+        }
+    )
+
+    foreach ($nvimTarget in $nvimTargets) {
+        $linkMappings += @{
+            Source = Join-Path -Path $DotfilesDir -ChildPath "nvim/.config/nvim"
+            Target = $nvimTarget
+        }
+    }
+
+    foreach ($mapping in $linkMappings) {
+        New-DotfileLink -SourcePath $mapping.Source -TargetPath $mapping.Target -Timestamp $timestamp
     }
 }
 
-$xdgConfigHome = [Environment]::GetEnvironmentVariable("XDG_CONFIG_HOME", "Process")
-$codeDataDirs = @(
-    (Join-Path -Path $homePath -ChildPath ".code-data\kariha70"),
-    (Join-Path -Path $homePath -ChildPath ".code-data\michag")
-)
-$timestamp = Get-CurrentTimestamp
-
-foreach ($codeDataDir in $codeDataDirs) {
-    Ensure-Directory -Path $codeDataDir
-}
-
-$nvimTargets = @(
-    (Join-Path -Path $localAppData -ChildPath "nvim"),
-    (Join-Path -Path $xdgConfigHome -ChildPath "nvim")
-) | Select-Object -Unique
-
-$linkMappings = @(
-    @{
-        Source = Join-Path -Path $DotfilesDir -ChildPath "windows/powershell/Microsoft.PowerShell_profile.ps1"
-        Target = $profilePath
-    },
-    @{
-        # Shared identity, signing key, and delta settings; .gitconfig includes it.
-        Source = Join-Path -Path $DotfilesDir -ChildPath "git/.config/git/dotfiles.gitconfig"
-        Target = Join-Path -Path $homePath -ChildPath ".config/git/dotfiles.gitconfig"
-    },
-    @{
-        Source = Join-Path -Path $DotfilesDir -ChildPath "git/.gitconfig"
-        Target = Join-Path -Path $homePath -ChildPath ".gitconfig"
-    },
-    @{
-        Source = Join-Path -Path $DotfilesDir -ChildPath "git/.gitignore_global"
-        Target = Join-Path -Path $homePath -ChildPath ".gitignore_global"
-    },
-    @{
-        Source = Join-Path -Path $DotfilesDir -ChildPath "windows/starship.toml"
-        Target = Join-Path -Path $homePath -ChildPath ".config/starship.toml"
-    }
-)
-
-foreach ($nvimTarget in $nvimTargets) {
-    $linkMappings += @{
-        Source = Join-Path -Path $DotfilesDir -ChildPath "nvim/.config/nvim"
-        Target = $nvimTarget
-    }
-}
-
-foreach ($mapping in $linkMappings) {
-    New-DotfileLink -SourcePath $mapping.Source -TargetPath $mapping.Target -Timestamp $timestamp
+# Runs even with ONLY_LINK/ONLY_STOW: only adjusts local ~/.gitconfig.local.
+if (Test-EnvFlag -Name "SKIP_GIT_CONFIG") {
+    Write-Step "Skipping local Git configuration (via SKIP_GIT_CONFIG)."
+} else {
+    & (Join-Path -Path $DotfilesDir -ChildPath "install/git-config.ps1")
 }
 
 Write-Step "Dotfiles bootstrap complete."

@@ -86,7 +86,7 @@ Every push and pull request runs two GitHub Actions workflows:
 | Workflow | What it checks |
 |----------|---------------|
 | **[Lint](https://github.com/kariha70/dotfiles/actions/workflows/lint.yml)** | [ShellCheck](https://www.shellcheck.net/) · [PSScriptAnalyzer](https://github.com/PowerShell/PSScriptAnalyzer) · version-pin validation · cross-platform CLI parity |
-| **[Bootstrap](https://github.com/kariha70/dotfiles/actions/workflows/bootstrap.yml)** | Full bootstrap on Ubuntu 22.04, Ubuntu 24.04, macOS, and Windows · Tool verification · Symlink checks · **Idempotency** (runs bootstrap twice to confirm clean re-runs) |
+| **[Bootstrap](https://github.com/kariha70/dotfiles/actions/workflows/bootstrap.yml)** | Full bootstrap on Ubuntu 24.04, Ubuntu 26.04, Arch Linux, macOS, and Windows · Tool verification · Symlink checks · **Idempotency** (runs bootstrap twice to confirm clean re-runs) |
 
 ::: info
 The combination of SHA256 checksums, pinned commits, GPG key verification, and

@@ -23,7 +23,7 @@ features:
     details: Every third-party download is checksum-verified. Fail-closed design — if a hash doesn't match, the installer stops immediately.
   - icon: 🧪
     title: CI-Tested on Every Push
-    details: GitHub Actions runs ShellCheck, PSScriptAnalyzer, and full bootstrap tests on Ubuntu 22.04/24.04, macOS, and Windows.
+    details: GitHub Actions runs ShellCheck, PSScriptAnalyzer, and full bootstrap tests on Ubuntu 24.04/26.04, Arch Linux, macOS, and Windows.
   - icon: ⚡
     title: Instant Shell Startup
     details: Fast mise activation, cached completions, and deferred module loading keep your shell snappy — no 500ms startup tax.

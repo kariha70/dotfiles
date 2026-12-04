@@ -77,7 +77,7 @@ Restart your shell and you're done. ✨
 ## 🖥️ Platform Details
 
 <details>
-<summary><strong>🐧 Linux (Ubuntu 22.04+ and Arch Linux)</strong></summary>
+<summary><strong>🐧 Linux (Ubuntu 24.04+ and Arch Linux)</strong></summary>
 
 Bootstrap uses `apt` on Ubuntu and `pacman` on Arch Linux. Arch-native packages come from the signed official repositories. On Ubuntu, base tools come from apt, while fast-moving tools (fzf, bat, fd, hyperfine, tmux, just, delta, zoxide, lazygit, Neovim, …) use SHA256-verified pinned upstream releases, and gh uses GitHub's official apt repository. Rerunning bootstrap upgrades any pinned tool older than its pin.
 
@@ -321,7 +321,7 @@ Every push and PR is validated automatically:
 | Workflow | What it checks |
 |----------|---------------|
 | **[Lint](https://github.com/kariha70/dotfiles/actions/workflows/lint.yml)** | ShellCheck · PSScriptAnalyzer · version-pin validation · cross-platform CLI parity |
-| **[Bootstrap](https://github.com/kariha70/dotfiles/actions/workflows/bootstrap.yml)** | Full bootstrap on Ubuntu 22.04, 24.04, and 26.04, Arch Linux, macOS, and Windows · Tool verification · Symlink checks · Idempotency (runs twice) · Omarchy profile in a simulated home |
+| **[Bootstrap](https://github.com/kariha70/dotfiles/actions/workflows/bootstrap.yml)** | Full bootstrap on Ubuntu 24.04 and 26.04, Arch Linux, macOS, and Windows · Tool verification · Symlink checks · Idempotency (runs twice) · Omarchy profile in a simulated home |
 
 ## 📁 Project Structure
 
