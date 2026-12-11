@@ -267,7 +267,7 @@ function k { kubectl @Args }
 function .. { Set-Location .. }
 function ... { Set-Location ../.. }
 
-if (Test-Cmd -Name "starship") {
+if ($canUsePSReadLine -and (Test-Cmd -Name "starship")) {
     _Get-CachedInit "starship-full" { starship init powershell --print-full-init }
     # Starship replaces global:prompt, so chain zoxide's directory hook via Starship's precmd
     # to keep directory tracking working without disturbing $? or $LASTEXITCODE for Atuin.
