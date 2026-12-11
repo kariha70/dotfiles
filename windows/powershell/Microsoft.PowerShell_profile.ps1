@@ -15,14 +15,52 @@ if (Test-Path -LiteralPath $_cargoBin) {
     }
 }
 
-# --- Command existence cache (avoid repeated Get-Command calls) ---
+# --- Command existence cache (fast PATH lookup, avoids slow module scans and $Error pollution) ---
 $_cmdCache = @{}
+$_cmdPathSnapshot = $null
+$_cmdPathDirs = $null
+$_cmdPathExts = @(".exe", ".cmd", ".bat", ".com")
+
 function Test-Cmd {
     param([string]$Name)
-    if (-not $_cmdCache.ContainsKey($Name)) {
-        $_cmdCache[$Name] = $null -ne (Get-Command -Name $Name -ErrorAction SilentlyContinue)
+    if ([string]::IsNullOrWhiteSpace($Name)) {
+        return $false
     }
-    return $_cmdCache[$Name]
+
+    if ($script:_cmdPathSnapshot -ne $env:PATH) {
+        $script:_cmdPathSnapshot = $env:PATH
+        $script:_cmdCache.Clear()
+        $dirs = [System.Collections.Generic.List[string]]::new()
+        $seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+        foreach ($entry in ($env:PATH -split ";")) {
+            $trimmed = $entry.Trim()
+            if (-not [string]::IsNullOrWhiteSpace($trimmed) -and $seen.Add($trimmed) -and [System.IO.Directory]::Exists($trimmed)) {
+                $dirs.Add($trimmed)
+            }
+        }
+        $script:_cmdPathDirs = $dirs
+    }
+
+    if (-not $script:_cmdCache.ContainsKey($Name)) {
+        $found = $false
+        $hasExt = [System.IO.Path]::HasExtension($Name)
+        foreach ($dir in $script:_cmdPathDirs) {
+            $base = [System.IO.Path]::Combine($dir, $Name)
+            if ($hasExt -and [System.IO.File]::Exists($base)) {
+                $found = $true
+                break
+            }
+            foreach ($ext in $script:_cmdPathExts) {
+                if ([System.IO.File]::Exists($base + $ext)) {
+                    $found = $true
+                    break
+                }
+            }
+            if ($found) { break }
+        }
+        $script:_cmdCache[$Name] = $found
+    }
+    return $script:_cmdCache[$Name]
 }
 
 # --- Shell init caching ---
@@ -34,18 +72,30 @@ $_cacheMaxAge = (Get-Date).AddDays(-7)
 function _Get-InitScript {
     param([string]$Name, [scriptblock]$Generator)
 
+    $prevOutputEncoding = [Console]::OutputEncoding
     try {
+        [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
         $output = & $Generator 2>&1
-        if ($LASTEXITCODE -ne 0) {
-            Write-Warning "Skipping init for '$Name' (exit $LASTEXITCODE)."
-            return $null
-        }
-
+        $errors = [System.Collections.Generic.List[string]]::new()
         $lines = foreach ($entry in $output) {
-            if ($null -ne $entry) {
+            if ($entry -is [System.Management.Automation.ErrorRecord]) {
+                $errors.Add($entry.ToString())
+            }
+            elseif ($null -ne $entry) {
                 $entry.ToString()
             }
         }
+        if ($LASTEXITCODE -ne 0) {
+            $detail = ($errors -join " ").Trim()
+            if ($detail) {
+                Write-Warning "Skipping init for '$Name' (exit $LASTEXITCODE): $detail"
+            }
+            else {
+                Write-Warning "Skipping init for '$Name' (exit $LASTEXITCODE)."
+            }
+            return $null
+        }
+
         $scriptText = ($lines -join [Environment]::NewLine).Trim()
         if ([string]::IsNullOrWhiteSpace($scriptText)) {
             return $null
@@ -56,6 +106,9 @@ function _Get-InitScript {
     catch {
         Write-Warning "Skipping init for '$Name': $($_.Exception.Message)"
         return $null
+    }
+    finally {
+        [Console]::OutputEncoding = $prevOutputEncoding
     }
 }
 
@@ -73,51 +126,39 @@ function _Get-CachedInit {
                 Move-Item -LiteralPath $tmpFile -Destination $cacheFile -Force
             }
             catch {
-                Remove-Item -LiteralPath $tmpFile -Force -ErrorAction SilentlyContinue
+                Remove-Item -LiteralPath $tmpFile -Force -ErrorAction Ignore
                 Write-Warning "Skipping cache update for '$Name': $($_.Exception.Message)"
             }
         }
     }
 
     if (Test-Path -LiteralPath $cacheFile) {
+        $prevErrorAction = $ErrorActionPreference
         try {
-            & {
-                $ErrorActionPreference = "Stop"
-                . $cacheFile
-            }
+            $ErrorActionPreference = "Stop"
+            . $cacheFile
         }
         catch {
             Write-Warning "Skipping cached init for '$Name': $($_.Exception.Message)"
+        }
+        finally {
+            $ErrorActionPreference = $prevErrorAction
         }
     }
 }
 
 function Update-ShellCache {
-    Remove-Item (Join-Path -Path $_shellCacheDir -ChildPath "*.ps1") -Force -ErrorAction SilentlyContinue
+    Remove-Item (Join-Path -Path $_shellCacheDir -ChildPath "*.ps1") -Force -ErrorAction Ignore
     Write-Host "Shell init cache cleared. Restart your shell to regenerate." -ForegroundColor Yellow
-}
-
-function _Invoke-GeneratedInit {
-    param([string]$Name, [scriptblock]$Generator)
-
-    $initScript = _Get-InitScript -Name $Name -Generator $Generator
-    if ([string]::IsNullOrWhiteSpace($initScript)) {
-        return
-    }
-
-    try {
-        . ([scriptblock]::Create($initScript))
-    }
-    catch {
-        Write-Warning "Skipping init for '$Name': $($_.Exception.Message)"
-    }
 }
 
 # --- PSReadLine ---
 # Guard against non-interactive hosts (bootstrap/scripts/redirected output).
 $canUsePSReadLine = $Host.Name -eq "ConsoleHost" -and -not [Console]::IsInputRedirected -and -not [Console]::IsOutputRedirected
-if ($canUsePSReadLine -and (Get-Module -ListAvailable -Name PSReadLine)) {
-    Import-Module PSReadLine -ErrorAction SilentlyContinue
+if ($canUsePSReadLine) {
+    Import-Module PSReadLine -ErrorAction Ignore
+}
+if ($canUsePSReadLine -and (Get-Module -Name PSReadLine)) {
     try {
         # InlineView gives ghost-text suggestions without clashing with Atuin's TUI.
         Set-PSReadLineOption -PredictionSource HistoryAndPlugin
@@ -137,21 +178,21 @@ $_modulesLoaded = $false
 function _Load-Module {
     if ($script:_modulesLoaded) { return }
     $script:_modulesLoaded = $true
-    Import-Module Terminal-Icons -ErrorAction SilentlyContinue
-    Import-Module PSFzf -ErrorAction SilentlyContinue
-    if (Get-Command -Name Set-PsFzfOption -ErrorAction SilentlyContinue) {
+    Import-Module Terminal-Icons -ErrorAction Ignore
+    Import-Module PSFzf -ErrorAction Ignore
+    if (Get-Command -Name Set-PsFzfOption -ErrorAction Ignore) {
         # Atuin owns Ctrl+R for history search; PSFzf handles Ctrl+T for file finding only.
         Set-PsFzfOption -PSReadlineChordProvider "Ctrl+t"
     }
 
     # Init Atuin after modules so its keybindings (Ctrl+R, UpArrow) always win.
-    if (Test-Cmd -Name "atuin" -and (Get-Module -Name PSReadLine)) {
-        _Invoke-GeneratedInit "atuin" { atuin init powershell }
+    if ((Test-Cmd -Name "atuin") -and (Get-Module -Name PSReadLine)) {
+        _Get-CachedInit "atuin" { atuin init powershell }
     }
 }
-# Defer module loading until first prompt
-if ($Host.Name -eq "ConsoleHost") {
-    Register-EngineEvent -SourceIdentifier PowerShell.OnIdle -MaxTriggerCount 1 -Action { _Load-Module } | Out-Null
+# Defer module loading until first prompt (interactive console only)
+if ($canUsePSReadLine) {
+    Register-EngineEvent -SourceIdentifier PowerShell.OnIdle -MaxTriggerCount 1 -SupportEvent -Action { _Load-Module } | Out-Null
 }
 
 # --- Shell inits ---
@@ -160,7 +201,7 @@ if (Test-Cmd -Name "zoxide") {
 }
 
 if (Test-Cmd -Name "direnv") {
-    _Get-CachedInit "direnv" { direnv hook pwsh 2>&1 | Where-Object { $_ -is [string] } }
+    _Get-CachedInit "direnv" { direnv hook pwsh }
 }
 
 if (Test-Cmd -Name "eza") {
@@ -227,5 +268,12 @@ function .. { Set-Location .. }
 function ... { Set-Location ../.. }
 
 if (Test-Cmd -Name "starship") {
-    _Invoke-GeneratedInit "starship" { starship init powershell }
+    _Get-CachedInit "starship-full" { starship init powershell --print-full-init }
+    # Starship replaces global:prompt, so chain zoxide's directory hook via Starship's precmd
+    # to keep directory tracking working without disturbing $? or $LASTEXITCODE for Atuin.
+    if (Test-Path -Path Function:\__zoxide_hook) {
+        function Invoke-Starship-PreCommand {
+            $null = __zoxide_hook
+        }
+    }
 }
