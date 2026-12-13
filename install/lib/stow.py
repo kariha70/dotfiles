@@ -66,6 +66,8 @@ def run(args):
     paths = [HOME / name for name in args.files]
     outgoing = [HOME / name for name in args.old_files]
     dirs = [HOME / name for name in args.dirs]
+    outgoing_dirs = [HOME / name for name in args.old_dirs]
+    released_packages = packages if uninstall else other
     backups = json.loads(STATE.read_text()) if STATE.exists() else {}
     if not isinstance(backups, dict) or not all(isinstance(v, str) for v in backups.values()):
         raise ValueError(f"Invalid backup records in {STATE}")
@@ -74,12 +76,14 @@ def run(args):
     unlink, save, restore = [], [], []
     if (HOME / ".config").is_symlink():
         raise ValueError("Refusing to stow through a symlinked ~/.config")
-    for directory in dirs:
+    # Outgoing-only directories may still be folded by an older Stow run.
+    # Unlink those as a unit without creating a replacement or visiting children.
+    for directory in dict.fromkeys(dirs + ([] if uninstall else outgoing_dirs)):
+        if uninstall or directory not in dirs:
+            if owner(directory, released_packages, stale=True):
+                unlink.append(directory)
+            continue
         if directory.is_symlink():
-            if uninstall:
-                if owner(directory, packages):
-                    unlink.append(directory)
-                continue
             if not owner(directory, packages + other, stale=True):
                 raise ValueError(f"Unmanaged directory link: {directory}")
             unlink.append(directory)
@@ -91,18 +95,25 @@ def run(args):
         if path.parent.is_symlink():
             continue
         if uninstall or path not in paths:
-            if owner(path, packages if uninstall else other):
+            if path.is_symlink():
+                if not owner(path, released_packages, stale=True):
+                    continue
                 unlink.append(path)
-                key = str(path.relative_to(HOME))
-                suffix = backups.pop(key, None)
-                if suffix and suffix.replace("_", "").isdigit():
-                    backup = path.with_name(path.name + ".backup." + suffix)
-                    if backup.exists() and not backup.is_symlink():
-                        restore.append((backup, path))
+            elif path.exists():
+                continue
+            # A user or refresh may already have removed the managed link.
+            # Only consume the record when its backup can actually be restored.
+            key = str(path.relative_to(HOME))
+            suffix = backups.get(key)
+            if suffix and suffix.replace("_", "").isdigit():
+                backup = path.with_name(path.name + ".backup." + suffix)
+                if not backup.is_symlink() and backup.exists():
+                    restore.append((backup, path))
+                    del backups[key]
         elif path.is_symlink():
             if owner(path, packages):
                 continue
-            if not owner(path, other) and not owner(path, packages, stale=True):
+            if not owner(path, packages + other, stale=True):
                 raise ValueError(f"Unmanaged link at {path} -> {os.readlink(path)}")
             unlink.append(path)
         elif path.exists():
@@ -120,7 +131,7 @@ def run(args):
     # A default-profile .bashrc is a link. Its real predecessor is restored
     # before the Omarchy config step. Git's include must be detached on exit.
     edits = []
-    if uninstall or (args.action == "default" and any(owner(p, other) for p in unlink)):
+    if uninstall or (args.action == "default" and any(owner(p, other, stale=True) for p in unlink)):
         edits = list(hook_changes(remove=True, skip_bash=not uninstall))
     elif args.action == "omarchy" and args.hooks:
         list(hook_changes(skip_bash=HOME / ".bashrc" in unlink))
@@ -188,7 +199,7 @@ if __name__ == "__main__":
     parser.add_argument("action", choices=["default", "omarchy", "uninstall"])
     parser.add_argument("--preview", action="store_true")
     parser.add_argument("--hooks", action="store_true")
-    for option in ("packages", "previous", "files", "old-files", "dirs"):
+    for option in ("packages", "previous", "files", "old-files", "dirs", "old-dirs"):
         parser.add_argument("--" + option, nargs="+", required=True)
     try:
         run(parser.parse_args())

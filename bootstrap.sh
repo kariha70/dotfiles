@@ -100,6 +100,7 @@ if is_omarchy; then
     PROFILE="omarchy"
     PREVIOUS_DIRS=("${STOW_DIRS[@]}")
     PREVIOUS_FILES=("${CONFLICT_FILES[@]}")
+    PREVIOUS_CONFIG_DIRS=("${REAL_CONFIG_DIRS[@]}")
     INSTALL_STEPS=("${OMARCHY_INSTALL_STEPS[@]}")
     CONFIG_STEPS=("${OMARCHY_CONFIG_STEPS[@]}")
     STOW_DIRS=("${OMARCHY_STOW_DIRS[@]}")
@@ -109,6 +110,7 @@ else
     PROFILE="default"
     PREVIOUS_DIRS=("${OMARCHY_STOW_DIRS[@]}")
     PREVIOUS_FILES=("${OMARCHY_CONFLICT_FILES[@]}")
+    PREVIOUS_CONFIG_DIRS=("${OMARCHY_REAL_CONFIG_DIRS[@]}")
 fi
 
 # run_step <NAME> <script> [config]: config steps also run with ONLY_STOW.
@@ -171,7 +173,8 @@ stow_configs() {
     command -v python3 >/dev/null || { echo "Python 3 is required to manage Stow backups." >&2; return 1; }
     python3 -B "$DOTFILES_DIR/install/lib/stow.py" "$action" "${flags[@]}" \
         --packages "${STOW_DIRS[@]}" --previous "${PREVIOUS_DIRS[@]}" \
-        --files "${CONFLICT_FILES[@]}" --old-files "${PREVIOUS_FILES[@]}" --dirs "${REAL_CONFIG_DIRS[@]}"
+        --files "${CONFLICT_FILES[@]}" --old-files "${PREVIOUS_FILES[@]}" \
+        --dirs "${REAL_CONFIG_DIRS[@]}" --old-dirs "${PREVIOUS_CONFIG_DIRS[@]}"
 }
 
 if (( UNINSTALL )); then
