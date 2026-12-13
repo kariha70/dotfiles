@@ -7,8 +7,8 @@
 # belongs to one profile: no PATH changes, no tool hooks, and no names that
 # Omarchy defines (c, t, n, ff, ga, gd, ls, cd, ...).
 
-# Source a tool's generated init or completion script, cached until the binary
-# changes (zero subprocesses on cache hit).
+# Source a tool's generated init or completion script, cached until the binary's
+# timestamp changes in either direction (zero subprocesses on cache hit).
 # Usage: _dotfiles_cached_completion <name> <command...>
 _dotfiles_cached_completion() {
     local name="$1" bin shell="bash" cache tmp
@@ -20,12 +20,14 @@ _dotfiles_cached_completion() {
         bin="$(type -P -- "$1" 2>/dev/null)" || return 0
     fi
     cache="${XDG_CACHE_HOME:-$HOME/.cache}/shell/$name.$shell"
-    if [[ ! -s $cache || $bin -nt $cache ]]; then
+    if [[ ! -s $cache || $bin -nt $cache || $bin -ot $cache ]]; then
         mkdir -p "${cache%/*}"
-        # Write to a temporary file and rename it, so a shell starting at the
-        # same time never sources a half-written script.
+        # Write to a temporary file, stamp it with the binary's mtime, and
+        # rename atomically so concurrent shells never source a partial file
+        # and upgraded binaries with older build timestamps still invalidate.
         tmp="$cache.$$"
         if "$@" >"$tmp" 2>/dev/null && [[ -s $tmp ]]; then
+            touch -r "$bin" "$tmp" 2>/dev/null || true
             mv -f "$tmp" "$cache"
         else
             rm -f "$tmp"
@@ -37,8 +39,8 @@ _dotfiles_cached_completion() {
 }
 
 # Register a bash completion for lazy on-demand loading via bash-completion 2.x
-# (refreshing only when the binary changes), falling back to eager cached
-# sourcing when bash-completion is not loaded.
+# (refreshing whenever the binary's timestamp changes), falling back to eager
+# cached sourcing when bash-completion is not loaded.
 # Usage: _dotfiles_lazy_bash_completion <name> <command...>
 _dotfiles_lazy_bash_completion() {
     local name="$1" bin dest tmp
@@ -52,10 +54,11 @@ _dotfiles_lazy_bash_completion() {
         return 0
     fi
     dest="${XDG_DATA_HOME:-$HOME/.local/share}/bash-completion/completions/$name"
-    if [[ ! -s $dest || $bin -nt $dest ]]; then
+    if [[ ! -s $dest || $bin -nt $dest || $bin -ot $dest ]]; then
         mkdir -p "${dest%/*}"
         tmp="$dest.$$"
         if "$@" >"$tmp" 2>/dev/null && [[ -s $tmp ]]; then
+            touch -r "$bin" "$tmp" 2>/dev/null || true
             mv -f "$tmp" "$dest"
         else
             rm -f "$tmp"

@@ -183,7 +183,14 @@ if command -v atuin &>/dev/null; then
         source /usr/share/bash-preexec/bash-preexec.sh
     fi
     if [[ -n ${BLE_VERSION-}${bash_preexec_imported-}${__bp_imported-} ]]; then
-        _dotfiles_cached_completion atuin-init atuin init bash
+        # Atuin's generated bash init depends on ATUIN_NOBIND; bypass the cache
+        # whenever that variable is set so bindings stay accurate without
+        # poisoning cached init for normal shells.
+        if [[ -n ${ATUIN_NOBIND+x} ]]; then
+            eval "$(atuin init bash)"
+        else
+            _dotfiles_cached_completion atuin-init atuin init bash
+        fi
     fi
 fi
 

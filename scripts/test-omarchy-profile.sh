@@ -121,7 +121,7 @@ before="$(snapshot)"
 run_bootstrap
 after="$(snapshot)"
 [ "$before" = "$after" ] || { diff <(echo "$before") <(echo "$after") || true; fail "second run changed HOME"; }
-if find "$TEST_HOME" -name '*.backup.*' | grep -q .; then
+if grep -q . < <(find "$TEST_HOME" -name '*.backup.*'); then
     fail "second run created backups"
 fi
 
@@ -185,8 +185,9 @@ done
 [ -f "$SOURCE_ROOT/omarchy/.config/shell/personal.sh" ] || fail "unfolding touched personal.sh in the repo"
 [ -f "$SOURCE_ROOT/omarchy/.config/starship/dotfiles.toml" ] || fail "unfolding touched dotfiles.toml in the repo"
 
-# Lazy bash-completion caches by binary mtime: 0 tool forks on cache hit, and
-# refreshes automatically when the binary is upgraded (newer mtime).
+# Lazy bash-completion caches by exact binary mtime: 0 tool forks on cache hit,
+# and refreshes automatically when the binary timestamp changes in either
+# direction (including an upgraded package with an older build timestamp).
 LAZY_BIN="$TEST_ROOT/lazy-bin"
 mkdir -p "$LAZY_BIN"
 cat >"$LAZY_BIN/fakekubectl" <<EOF
@@ -195,6 +196,7 @@ echo "run" >>"$TEST_ROOT/fakekubectl.runs"
 echo "# fakekubectl completion"
 EOF
 chmod +x "$LAZY_BIN/fakekubectl"
+touch -d "2026-01-10 00:00:00 UTC" "$LAZY_BIN/fakekubectl"
 XDG_DATA_HOME="$TEST_ROOT/xdg-data" PATH="$LAZY_BIN:$PATH" \
     bash -c '
         source "$1"
@@ -204,14 +206,51 @@ XDG_DATA_HOME="$TEST_ROOT/xdg-data" PATH="$LAZY_BIN:$PATH" \
     ' _ "$SOURCE_ROOT/bash/.config/shell/functions.sh"
 [ "$(wc -l <"$TEST_ROOT/fakekubectl.runs")" -eq 1 ] || fail "lazy completion did not hit cache on second call"
 [ -s "$TEST_ROOT/xdg-data/bash-completion/completions/fakekubectl" ] || fail "lazy completion file missing"
-touch -d "+2 seconds" "$LAZY_BIN/fakekubectl"
+touch -d "2026-01-20 00:00:00 UTC" "$LAZY_BIN/fakekubectl"
 XDG_DATA_HOME="$TEST_ROOT/xdg-data" PATH="$LAZY_BIN:$PATH" \
     bash -c '
         source "$1"
         _completion_loader() { :; }
         _dotfiles_lazy_bash_completion fakekubectl fakekubectl completion bash
     ' _ "$SOURCE_ROOT/bash/.config/shell/functions.sh"
-[ "$(wc -l <"$TEST_ROOT/fakekubectl.runs")" -eq 2 ] || fail "lazy completion did not refresh after binary mtime bump"
+[ "$(wc -l <"$TEST_ROOT/fakekubectl.runs")" -eq 2 ] || fail "lazy completion did not refresh after newer binary mtime"
+touch -d "2026-01-15 00:00:00 UTC" "$LAZY_BIN/fakekubectl"
+XDG_DATA_HOME="$TEST_ROOT/xdg-data" PATH="$LAZY_BIN:$PATH" \
+    bash -c '
+        source "$1"
+        _completion_loader() { :; }
+        _dotfiles_lazy_bash_completion fakekubectl fakekubectl completion bash
+    ' _ "$SOURCE_ROOT/bash/.config/shell/functions.sh"
+[ "$(wc -l <"$TEST_ROOT/fakekubectl.runs")" -eq 3 ] || fail "lazy completion did not refresh after older binary mtime"
+
+# Atuin init cache is bypassed when ATUIN_NOBIND is set, without poisoning the
+# cached init used by normal shells.
+ATUIN_BIN="$TEST_ROOT/atuin-bin"
+mkdir -p "$ATUIN_BIN"
+cat >"$ATUIN_BIN/atuin" <<'EOF'
+#!/bin/bash
+if [[ -n ${ATUIN_NOBIND+x} ]]; then
+    echo 'ATUIN_TEST_MODE=nobind'
+else
+    echo 'ATUIN_TEST_MODE=bound'
+fi
+EOF
+chmod +x "$ATUIN_BIN/atuin"
+# shellcheck disable=SC2016 # expanded by the test shell
+atuin_bound="$(HOME="$TEST_HOME" XDG_CONFIG_HOME="$TEST_HOME/.config" XDG_CACHE_HOME="$TEST_ROOT/atuin-cache" \
+    OMARCHY_PATH="$FAKE_OMARCHY" DOTFILES_BLESH=0 bash_preexec_imported=1 PATH="$ATUIN_BIN:$PATH" \
+    bash -i -c 'echo "mode=${ATUIN_TEST_MODE:-unset}"' 2>/dev/null </dev/null)"
+grep -Fqx "mode=bound" <<<"$atuin_bound" || fail "atuin cached init did not run in normal mode"
+# shellcheck disable=SC2016 # expanded by the test shell
+atuin_nobind="$(HOME="$TEST_HOME" XDG_CONFIG_HOME="$TEST_HOME/.config" XDG_CACHE_HOME="$TEST_ROOT/atuin-cache" \
+    OMARCHY_PATH="$FAKE_OMARCHY" DOTFILES_BLESH=0 bash_preexec_imported=1 ATUIN_NOBIND=1 PATH="$ATUIN_BIN:$PATH" \
+    bash -i -c 'echo "mode=${ATUIN_TEST_MODE:-unset}"' 2>/dev/null </dev/null)"
+grep -Fqx "mode=nobind" <<<"$atuin_nobind" || fail "ATUIN_NOBIND=1 reused cached bound atuin init"
+# shellcheck disable=SC2016 # expanded by the test shell
+atuin_bound_again="$(HOME="$TEST_HOME" XDG_CONFIG_HOME="$TEST_HOME/.config" XDG_CACHE_HOME="$TEST_ROOT/atuin-cache" \
+    OMARCHY_PATH="$FAKE_OMARCHY" DOTFILES_BLESH=0 bash_preexec_imported=1 PATH="$ATUIN_BIN:$PATH" \
+    bash -i -c 'echo "mode=${ATUIN_TEST_MODE:-unset}"' 2>/dev/null </dev/null)"
+grep -Fqx "mode=bound" <<<"$atuin_bound_again" || fail "ATUIN_NOBIND=1 poisoned cached atuin init"
 
 # End-to-end install/omarchy.sh check with stubbed pacman, omarchy, and mise.
 STUB_BIN="$TEST_ROOT/installer-bin"
