@@ -95,6 +95,10 @@ for shared in \
 done
 [ ! -L "$TEST_HOME/.config/git" ] || fail "HOME/.config/git was folded into the repository"
 [ ! -L "$TEST_HOME/.config/atuin" ] || fail "HOME/.config/atuin was folded into the repository"
+[ ! -L "$TEST_HOME/.config/shell" ] || fail "HOME/.config/shell was folded into the repository"
+echo 'export DOTFILES_LOCAL_TEST=default-ok' >"$TEST_HOME/.config/shell/local.sh"
+[ ! -e "$SOURCE_ROOT/bash/.config/shell/local.sh" ] || fail "writing HOME/.config/shell/local.sh leaked into the repository"
+rm -f "$TEST_HOME/.config/shell/local.sh"
 
 git_get() {
     HOME="$TEST_HOME" XDG_CONFIG_HOME="$TEST_HOME/.config" GIT_CONFIG_NOSYSTEM=1 git config --global --includes --get "$1"

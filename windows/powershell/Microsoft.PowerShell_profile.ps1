@@ -309,11 +309,16 @@ function ... { Set-Location ../.. }
 # xterm OSC 10/11/12 and reset via OSC 110/111/112 in finally.
 function ssh {
     $sshApp = Get-Command -Name ssh -CommandType Application -ErrorAction Stop | Select-Object -First 1
+    if ($MyInvocation.ExpectingInput) {
+        $input | & $sshApp.Source @Args
+        return
+    }
+
     $applyTheme = $canUsePSReadLine -and ($env:SSH_THEME_ENABLED -ne "0")
     if ($applyTheme) {
         foreach ($arg in $Args) {
-            if ($arg -eq "--") { break }
-            if ($arg -eq "-V" -or $arg -eq "-G" -or $arg -eq "-O" -or $arg -like "-O*") {
+            if ($arg -ceq "--") { break }
+            if ($arg -ceq "-V" -or $arg -ceq "-G" -or $arg -ceq "-O" -or $arg -clike "-O*") {
                 $applyTheme = $false
                 break
             }

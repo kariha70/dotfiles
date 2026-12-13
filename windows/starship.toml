@@ -9,6 +9,8 @@ command_timeout = 500
 scan_timeout = 30
 continuation_prompt = "[∙](bright-black) "
 
+# Starship's PowerShell integration renders only the left prompt, so all
+# active modules live in `format`.
 format = """
 $os\
 $username\
@@ -20,11 +22,6 @@ $git_state\
 $git_status\
 $kubernetes\
 $jobs\
-$character"""
-
-right_format = """
-$cmd_duration\
-$status\
 $direnv\
 $python\
 $nodejs\
@@ -38,7 +35,9 @@ $ruby\
 $lua\
 $terraform\
 $docker_context\
-$time"""
+$cmd_duration\
+$status\
+$character"""
 
 [os]
 disabled = false
@@ -236,9 +235,3 @@ format = "[$symbol$context( \\($namespace\\))]($style) "
 [[kubernetes.contexts]]
 context_pattern = ".*(prod|prd|live).*"
 style = "bold red"
-
-[time]
-disabled = false
-time_format = "%H:%M"
-style = "bright-black"
-format = "[$time]($style)"

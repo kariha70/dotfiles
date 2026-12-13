@@ -20,7 +20,11 @@ fi
 STOW_TARGETS=(
     ".bash_aliases|bash/.bash_aliases|dotfiles/bash/.bash_aliases"
     ".bashrc|bash/.bashrc|dotfiles/bash/.bashrc"
-    ".config/shell|bash/.config/shell|../dotfiles/bash/.config/shell"
+    ".config/shell/common.sh|bash/.config/shell/common.sh|../../dotfiles/bash/.config/shell/common.sh"
+    ".config/shell/functions.sh|bash/.config/shell/functions.sh|../../dotfiles/bash/.config/shell/functions.sh"
+    ".config/shell/aliases-common.sh|bash/.config/shell/aliases-common.sh|../../dotfiles/bash/.config/shell/aliases-common.sh"
+    ".config/shell/ssh-theme.sh|bash/.config/shell/ssh-theme.sh|../../dotfiles/bash/.config/shell/ssh-theme.sh"
+    ".config/shell/mise-activate.sh|bash/.config/shell/mise-activate.sh|../../dotfiles/bash/.config/shell/mise-activate.sh"
     ".gitconfig|git/.gitconfig|dotfiles/git/.gitconfig"
     ".config/git/dotfiles.gitconfig|git/.config/git/dotfiles.gitconfig|../../dotfiles/git/.config/git/dotfiles.gitconfig"
     ".gitignore_global|git/.gitignore_global|dotfiles/git/.gitignore_global"
@@ -40,6 +44,11 @@ for target_spec in "${STOW_TARGETS[@]}"; do
     ln -s "$stale_link" "$TEST_HOME/$target_path"
 done
 
+# Also verify an older stale folded ~/.config/shell symlink is replaced by a
+# real directory with individual file links.
+rm -rf "$TEST_HOME/.config/shell"
+ln -s "../dotfiles/bash/.config/shell" "$TEST_HOME/.config/shell"
+
 HOME="$TEST_HOME" \
 DOTFILES_PROFILE=default \
 ONLY_STOW=1 \
@@ -47,6 +56,13 @@ SKIP_GIT_SIGNING=1 \
 SKIP_GIT_CREDENTIALS=1 \
 SKIP_SHELL=1 \
     bash "$SOURCE_ROOT/bootstrap.sh"
+
+for dir in .config/git .config/atuin .config/shell; do
+    if [ ! -d "$TEST_HOME/$dir" ] || [ -L "$TEST_HOME/$dir" ]; then
+        echo "Expected default $dir to be a real directory after relocation."
+        exit 1
+    fi
+done
 
 for target_spec in "${STOW_TARGETS[@]}"; do
     IFS='|' read -r target_path source_path _ <<< "$target_spec"

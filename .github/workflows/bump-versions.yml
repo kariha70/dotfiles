@@ -18,11 +18,15 @@ jobs:
   bump:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      changed: ${{ steps.pr.outputs.changed }}
+      sha: ${{ steps.pr.outputs.sha }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
         with:
           fetch-depth: 0
+          token: ${{ secrets.BUMP_VERSIONS_TOKEN || secrets.GITHUB_TOKEN }}
 
       - name: Refresh version pins and checksums
         env:
@@ -32,11 +36,13 @@ jobs:
           bash scripts/check-version-pins.sh
 
       - name: Open or update pull request
+        id: pr
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.BUMP_VERSIONS_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
           if git diff --quiet install/versions.env install/versions.ps1; then
             echo "All version pins are already up to date."
+            echo "changed=false" >>"$GITHUB_OUTPUT"
             exit 0
           fi
 
@@ -48,6 +54,10 @@ jobs:
           git commit -m "chore: bump pinned tool versions and checksums"
           git push --force-with-lease -u origin "$branch"
 
+          sha="$(git rev-parse HEAD)"
+          echo "changed=true" >>"$GITHUB_OUTPUT"
+          echo "sha=$sha" >>"$GITHUB_OUTPUT"
+
           existing="$(gh pr list --head "$branch" --base main --state open --json number --jq '.[0].number // empty')"
           if [ -n "$existing" ]; then
             echo "Updated existing version bump PR #$existing."
@@ -58,3 +68,20 @@ jobs:
               --title "chore: bump pinned tool versions and checksums" \
               --body "Automated weekly refresh of \`install/versions.env\` and \`install/versions.ps1\` via \`scripts/bump-versions.sh\` (validated with \`scripts/check-version-pins.sh\`)."
           fi
+
+  # PRs opened with GITHUB_TOKEN do not trigger pull_request workflows, so run
+  # the full lint and cross-platform bootstrap matrix directly against the
+  # pushed bump commit.
+  lint:
+    needs: bump
+    if: needs.bump.outputs.changed == 'true'
+    uses: ./.github/workflows/lint.yml
+    with:
+      ref: ${{ needs.bump.outputs.sha }}
+
+  bootstrap:
+    needs: bump
+    if: needs.bump.outputs.changed == 'true'
+    uses: ./.github/workflows/bootstrap.yml
+    with:
+      ref: ${{ needs.bump.outputs.sha }}

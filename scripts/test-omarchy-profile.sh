@@ -167,6 +167,60 @@ PATH="$SSH_BIN:$PATH" bash -c '
     [ "$out" = "stub-ssh:-V" ] || exit 1
 ' _ "$SOURCE_ROOT/bash/.config/shell/ssh-theme.sh" || fail "ssh-theme.sh checks failed"
 
+# Interrupting ssh with Ctrl-C in an interactive PTY must still emit OSC 110
+# reset, return 130, and restore any pre-existing INT trap.
+if command -v python3 >/dev/null 2>&1; then
+    cat >"$SSH_BIN/ssh" <<'EOF'
+#!/bin/bash
+printf 'READY\n'
+exec sleep 30
+EOF
+    chmod +x "$SSH_BIN/ssh"
+    pty_out="$(python3 - "$SOURCE_ROOT/bash/.config/shell/ssh-theme.sh" "$SSH_BIN" <<'PY'
+import os, pty, select, sys, time
+script, stub_bin = sys.argv[1], sys.argv[2]
+pid, master = pty.fork()
+if pid == 0:
+    os.environ["PATH"] = f"{stub_bin}:{os.environ['PATH']}"
+    os.environ.pop("TMUX", None)
+    os.execvp("bash", [
+        "bash", "--norc", "--noprofile", "-i", "-c",
+        f'source "{script}"; trap "echo OLD_TRAP" INT; ssh demo.example; echo "RC=$? AFTER_TRAP=$(trap -p INT)"',
+    ])
+buf = b""
+deadline = time.time() + 5
+sent_ctrl_c = False
+while time.time() < deadline:
+    r, _, _ = select.select([master], [], [], 0.1)
+    if r:
+        try:
+            chunk = os.read(master, 4096)
+        except OSError:
+            break
+        if not chunk:
+            break
+        buf += chunk
+        if not sent_ctrl_c and b"READY" in buf:
+            os.write(master, b"\x03")
+            sent_ctrl_c = True
+    else:
+        wpid, _ = os.waitpid(pid, os.WNOHANG)
+        if wpid == pid:
+            break
+os.close(master)
+try:
+    os.waitpid(pid, 0)
+except ChildProcessError:
+    pass
+sys.stdout.buffer.write(buf)
+PY
+    )"
+    grep -Fq $'\033]10;#f8e7e7\033\\' <<<"$pty_out" || fail "PTY ssh did not emit OSC 10 tint"
+    grep -Fq $'\033]110\033\\' <<<"$pty_out" || fail "Ctrl-C during PTY ssh did not emit OSC 110 reset"
+    grep -Fq "RC=130" <<<"$pty_out" || fail "Ctrl-C during PTY ssh did not preserve exit code 130"
+    grep -Fq "OLD_TRAP" <<<"$pty_out" || fail "Ctrl-C during PTY ssh did not restore pre-existing INT trap"
+fi
+
 # Nested shell with DOTFILES_STARSHIP=0 reverts STARSHIP_CONFIG back to Omarchy's default.
 # shellcheck disable=SC2016 # expanded by the test shell
 nested_starship="$(HOME="$TEST_HOME" XDG_CONFIG_HOME="$TEST_HOME/.config" OMARCHY_PATH="$FAKE_OMARCHY" DOTFILES_BLESH=0 \

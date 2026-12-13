@@ -22,8 +22,16 @@ _dotfiles_ssh_reset_colors() {
     printf '\033]110\033\134\033]111\033\134\033]112\033\134'
 }
 
+_dotfiles_ssh_get_trap() {
+    if [[ -n ${ZSH_VERSION-} ]]; then
+        trap | awk -v sig="$1" '$NF == sig { print; exit }'
+    else
+        trap -p "$1"
+    fi
+}
+
 ssh() {
-    local fg bg cur rc arg
+    local fg bg cur rc arg old_int old_term interrupted=0
 
     # Skip when explicitly disabled, not attached to a TTY, or inside tmux
     # (tmux/.tmux.conf keeps allow-passthrough off).
@@ -50,9 +58,30 @@ ssh() {
     _dotfiles_ssh_valid_hex "$bg" || bg='#2b161b'
     _dotfiles_ssh_valid_hex "$cur" || cur='#ff6b6b'
 
+    # Catch INT/TERM so Ctrl-C while connecting does not abort the function
+    # before colors are reset; restore any pre-existing traps afterward.
+    old_int="$(_dotfiles_ssh_get_trap INT 2>/dev/null || true)"
+    old_term="$(_dotfiles_ssh_get_trap TERM 2>/dev/null || true)"
+    # shellcheck disable=SC2034 # updated by the trap handler below
+    trap 'interrupted=1' INT TERM
+
     printf '\033]10;%s\033\134\033]11;%s\033\134\033]12;%s\033\134' "$fg" "$bg" "$cur"
     command ssh "$@"
     rc=$?
+
     _dotfiles_ssh_reset_colors
+    if [[ -n $old_int ]]; then
+        eval "$old_int"
+    else
+        trap - INT
+    fi
+    if [[ -n $old_term ]]; then
+        eval "$old_term"
+    else
+        trap - TERM
+    fi
+    if (( interrupted )) && (( rc == 0 )); then
+        rc=130
+    fi
     return "$rc"
 }

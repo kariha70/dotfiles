@@ -20,18 +20,12 @@ else
 fi
 
 if [ -n "$MISE_BIN" ]; then
+    # Generate activation per session: mise embeds session-specific PATH state
+    # in its activation output, so it must not be cached across shells.
     if [ -n "${ZSH_VERSION:-}" ]; then
-        if declare -f _dotfiles_cached_completion >/dev/null 2>&1; then
-            _dotfiles_cached_completion mise-activate "$MISE_BIN" activate zsh
-        else
-            eval "$("$MISE_BIN" activate zsh)"
-        fi
+        eval "$("$MISE_BIN" activate zsh)"
     elif [ -n "${BASH_VERSION:-}" ]; then
-        if declare -F _dotfiles_cached_completion >/dev/null 2>&1; then
-            _dotfiles_cached_completion mise-activate "$MISE_BIN" activate bash
-        else
-            eval "$("$MISE_BIN" activate bash)"
-        fi
+        eval "$("$MISE_BIN" activate bash)"
     fi
 fi
 unset MISE_BIN

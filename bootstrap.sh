@@ -68,7 +68,11 @@ OMARCHY_STOW_DIRS=(omarchy)
 # Paths that may exist as real files before the first stow; they are backed up.
 # Add more with EXTRA_CONFLICT_FILES="path1 path2".
 CONFLICT_FILES=(
-    .bashrc .bash_aliases .config/shell .config/atuin/config.toml .config/ripgreprc
+    .bashrc .bash_aliases
+    .config/shell/common.sh .config/shell/functions.sh
+    .config/shell/aliases-common.sh .config/shell/ssh-theme.sh
+    .config/shell/mise-activate.sh
+    .config/atuin/config.toml .config/ripgreprc
     .gitconfig .gitignore_global .config/git/dotfiles.gitconfig
     .vimrc .zshrc .zlogin .tmux.conf .config/nvim
 )
@@ -82,7 +86,7 @@ OMARCHY_CONFLICT_FILES=(
 
 # Directories kept as real directories before stowing so GNU Stow links
 # individual files instead of folding the directory into the repository.
-REAL_CONFIG_DIRS=(.config/git .config/atuin)
+REAL_CONFIG_DIRS=(.config/git .config/atuin .config/shell)
 OMARCHY_REAL_CONFIG_DIRS=(.config/git .config/shell .config/starship .config/atuin)
 
 if is_omarchy; then
