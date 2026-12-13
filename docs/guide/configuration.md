@@ -20,6 +20,7 @@ Customize the bootstrap behavior with environment variables, skip flags, and loc
 | `OMARCHY_DEV_ENVS="go bun"` | Omarchy: runtimes installed with `omarchy install dev-env` (`""` for none) |
 | `OMARCHY_AI_CLIS="claude codex copilot"` | Omarchy: AI coding CLIs installed with `omarchy install ai cli` (`""` for none) |
 | `AUTO_INSTALL_STOW=0` | Disable automatic `stow` installation when `stow` is missing during the stow step |
+| `SSH_THEME_ENABLED=0` | Disable temporary OSC 10/11/12 terminal tinting during interactive `ssh` sessions (`SSH_THEME_FOREGROUND`, `SSH_THEME_BACKGROUND`, `SSH_THEME_CURSOR` override `#RRGGBB` colors; automatically skipped in tmux and non-TTY sessions) |
 
 ::: tip Stow-only mode
 Run `ONLY_STOW=1 ./bootstrap.sh` to re-link configs without re-running any installers. Useful after editing a dotfile.
@@ -82,6 +83,13 @@ Use `SKIP_<STEP>=1` to disable individual bootstrap steps.
 ::: warning
 Skipping `STOW` / `LINK` means your config files won't be updated. Only skip this if you manage symlinks manually.
 :::
+
+## Local Shell Overrides
+
+Place machine-specific, untracked exports, aliases, or tokens in:
+
+- **Linux / macOS / Omarchy**: `~/.config/shell/local.sh` (sourced last by both `common.sh` and `personal.sh`)
+- **Windows (PowerShell)**: `~/.config/powershell/local.ps1` (sourced last by `Microsoft.PowerShell_profile.ps1`)
 
 ## Global npm CLIs
 

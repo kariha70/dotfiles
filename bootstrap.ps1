@@ -80,14 +80,16 @@ if ((Test-EnvFlag -Name "SKIP_LINK") -or (Test-EnvFlag -Name "SKIP_STOW")) {
     }
 
     $xdgConfigHome = [Environment]::GetEnvironmentVariable("XDG_CONFIG_HOME", "Process")
-    $codeDataDirs = @(
-        (Join-Path -Path $homePath -ChildPath ".code-data\kariha70"),
-        (Join-Path -Path $homePath -ChildPath ".code-data\michag")
-    )
     $timestamp = Get-CurrentTimestamp
 
-    foreach ($codeDataDir in $codeDataDirs) {
-        Ensure-Directory -Path $codeDataDir
+    if (Get-Command -Name code-insiders -ErrorAction Ignore) {
+        $codeDataDirs = @(
+            (Join-Path -Path $homePath -ChildPath ".code-data\kariha70"),
+            (Join-Path -Path $homePath -ChildPath ".code-data\michag")
+        )
+        foreach ($codeDataDir in $codeDataDirs) {
+            Ensure-Directory -Path $codeDataDir
+        }
     }
 
     $nvimTargets = @(
@@ -116,6 +118,14 @@ if ((Test-EnvFlag -Name "SKIP_LINK") -or (Test-EnvFlag -Name "SKIP_STOW")) {
         @{
             Source = Join-Path -Path $DotfilesDir -ChildPath "windows/starship.toml"
             Target = Join-Path -Path $homePath -ChildPath ".config/starship.toml"
+        },
+        @{
+            Source = Join-Path -Path $DotfilesDir -ChildPath "bash/.config/atuin/config.toml"
+            Target = Join-Path -Path $xdgConfigHome -ChildPath "atuin/config.toml"
+        },
+        @{
+            Source = Join-Path -Path $DotfilesDir -ChildPath "bash/.config/ripgreprc"
+            Target = Join-Path -Path $xdgConfigHome -ChildPath "ripgreprc"
         }
     )
 

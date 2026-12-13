@@ -27,7 +27,7 @@ Every direct-download installer detects the CPU architecture at runtime and fetc
 | `install/omarchy.sh` | Extra CLIs with `omarchy pkg add` (stow, delta, direnv, atuin, bash-preexec, just, yazi, bottom, kubectl, helm, …), Go and Bun with `omarchy install dev-env`, AI CLIs (`claude`, `codex`, `copilot`) with `omarchy install ai cli`, and `install/npm-globals.txt` |
 | `install/rust.sh` | rustup via `omarchy pkg add` (Omarchy's own dev-env pipes an unverified script) |
 | `install/azure-cli.sh` | Azure CLI via `omarchy pkg add` |
-| stow `omarchy/` | `~/.config/shell/personal.sh`, `~/.config/git/dotfiles.gitconfig`, `~/.config/starship/dotfiles.toml`, `~/.config/git/ignore`, the SSH export/import helpers |
+| stow `omarchy/` | `~/.config/shell/{personal,aliases-common,functions,ssh-theme}.sh`, `~/.config/git/dotfiles.gitconfig`, `~/.config/starship/dotfiles.toml`, `~/.config/atuin/config.toml`, `~/.config/ripgreprc`, `~/.config/git/ignore` |
 | `install/git-config.sh` | 1Password SSH signing in `~/.gitconfig.local` (keeps Omarchy's gh credential helper) |
 | `install/omarchy-config.sh` | Sources `personal.sh` at the end of Omarchy's `~/.bashrc` and includes `dotfiles.gitconfig` from `~/.config/git/config` (once each) |
 

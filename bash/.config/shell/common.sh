@@ -68,17 +68,38 @@ if [[ -f $_dotfiles_shell_dir/functions.sh ]]; then
     . "$_dotfiles_shell_dir/functions.sh"
 fi
 
+if [[ -f $_dotfiles_shell_dir/ssh-theme.sh ]]; then
+    # shellcheck source=bash/.config/shell/ssh-theme.sh
+    . "$_dotfiles_shell_dir/ssh-theme.sh"
+fi
+
+if [[ -z ${RIPGREP_CONFIG_PATH-} && -f ${XDG_CONFIG_HOME:-$HOME/.config}/ripgreprc ]]; then
+    export RIPGREP_CONFIG_PATH="${XDG_CONFIG_HOME:-$HOME/.config}/ripgreprc"
+fi
+
 # --- Tool hooks and completions ----------------------------------------------
 
 if command -v direnv &>/dev/null; then
-    eval "$(direnv hook "$_dotfiles_shell")" || true
+    if declare -f _dotfiles_cached_completion >/dev/null 2>&1; then
+        _dotfiles_cached_completion direnv-hook direnv hook "$_dotfiles_shell"
+    else
+        eval "$(direnv hook "$_dotfiles_shell")" || true
+    fi
 fi
 
 if command -v zoxide &>/dev/null; then
-    eval "$(zoxide init "$_dotfiles_shell")" || true
+    if declare -f _dotfiles_cached_completion >/dev/null 2>&1; then
+        _dotfiles_cached_completion zoxide-init zoxide init "$_dotfiles_shell"
+    else
+        eval "$(zoxide init "$_dotfiles_shell")" || true
+    fi
 fi
 
-if declare -f _dotfiles_cached_completion >/dev/null; then
+if [[ $_dotfiles_shell == bash ]] && declare -F _dotfiles_lazy_bash_completion >/dev/null; then
+    command -v kubectl &>/dev/null && _dotfiles_lazy_bash_completion kubectl kubectl completion bash
+    command -v helm &>/dev/null && _dotfiles_lazy_bash_completion helm helm completion bash
+    command -v gh &>/dev/null && _dotfiles_lazy_bash_completion gh gh completion -s bash
+elif declare -f _dotfiles_cached_completion >/dev/null 2>&1; then
     command -v kubectl &>/dev/null && _dotfiles_cached_completion kubectl kubectl completion "$_dotfiles_shell"
     command -v helm &>/dev/null && _dotfiles_cached_completion helm helm completion "$_dotfiles_shell"
     command -v gh &>/dev/null && _dotfiles_cached_completion gh gh completion -s "$_dotfiles_shell"
@@ -94,6 +115,10 @@ fi
 # --- Aliases -----------------------------------------------------------------
 
 # After Oh My Zsh, so these win over its git plugin's aliases.
+if [[ -f $_dotfiles_shell_dir/aliases-common.sh ]]; then
+    # shellcheck source=bash/.config/shell/aliases-common.sh
+    . "$_dotfiles_shell_dir/aliases-common.sh"
+fi
 if [[ -f $HOME/.bash_aliases ]]; then
     # shellcheck source=bash/.bash_aliases
     . "$HOME/.bash_aliases"
@@ -103,7 +128,18 @@ if command -v kubectl &>/dev/null; then
     alias k='kubectl'
     # zsh completes aliases by itself.
     if [[ $_dotfiles_shell == bash ]]; then
-        complete -o default -F __start_kubectl k 2>/dev/null
+        if declare -F __start_kubectl >/dev/null; then
+            complete -o default -F __start_kubectl k 2>/dev/null
+        elif declare -F _completion_loader >/dev/null; then
+            _dotfiles_complete_k() {
+                if ! declare -F __start_kubectl >/dev/null; then
+                    _completion_loader kubectl 2>/dev/null || return
+                fi
+                complete -o default -F __start_kubectl k
+                __start_kubectl "$@"
+            }
+            complete -o default -F _dotfiles_complete_k k 2>/dev/null
+        fi
     fi
 fi
 
@@ -115,7 +151,17 @@ if [[ -f $HOME/.atuin/bin/env ]]; then
     . "$HOME/.atuin/bin/env"
 fi
 if command -v atuin &>/dev/null; then
-    eval "$(atuin init "$_dotfiles_shell")" || true
+    if [[ -n ${ATUIN_NOBIND+x} ]] || ! declare -f _dotfiles_cached_completion >/dev/null 2>&1; then
+        eval "$(atuin init "$_dotfiles_shell")" || true
+    else
+        _dotfiles_cached_completion atuin-init atuin init "$_dotfiles_shell"
+    fi
+fi
+
+# Machine-specific untracked overrides (tokens, work aliases, env vars).
+if [[ -f $_dotfiles_shell_dir/local.sh ]]; then
+    # shellcheck source=/dev/null
+    . "$_dotfiles_shell_dir/local.sh"
 fi
 
 unset _dotfiles_shell _dotfiles_shell_dir

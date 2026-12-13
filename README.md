@@ -163,6 +163,7 @@ Parallel bootstrap flow using `winget` and PowerShell modules:
 | `OMARCHY_DEV_ENVS="go bun"` | Omarchy: runtimes installed with `omarchy install dev-env` (`""` for none) |
 | `OMARCHY_AI_CLIS="claude codex copilot"` | Omarchy: AI coding CLIs installed with `omarchy install ai cli` (`""` for none) |
 | `AUTO_INSTALL_STOW=0` | Disable automatic `stow` installation when `stow` is missing during stow step |
+| `SSH_THEME_ENABLED=0` | Disable temporary OSC 10/11/12 terminal tinting during interactive `ssh` sessions (`SSH_THEME_FOREGROUND`, `SSH_THEME_BACKGROUND`, `SSH_THEME_CURSOR` override `#RRGGBB` colors) |
 
 <details>
 <summary><strong>All SKIP flags</strong></summary>
@@ -324,21 +325,28 @@ Every push and PR is validated automatically:
 |----------|---------------|
 | **[Lint](https://github.com/kariha70/dotfiles/actions/workflows/lint.yml)** | ShellCheck · PSScriptAnalyzer · version-pin validation · cross-platform CLI parity |
 | **[Bootstrap](https://github.com/kariha70/dotfiles/actions/workflows/bootstrap.yml)** | Full bootstrap on Ubuntu 24.04 and 26.04, Arch Linux, macOS, and Windows · Tool verification · Symlink checks · Idempotency (runs twice) · Omarchy profile in a simulated home |
+| **[Bump Versions](https://github.com/kariha70/dotfiles/actions/workflows/bump-versions.yml)** | Weekly automated PR refreshing `install/versions.env` and `install/versions.ps1` |
 
 ## 📁 Project Structure
 
 ```
 dotfiles/
+├── justfile                        # Maintenance recipes (lint, test, restow, bump)
 ├── bootstrap.sh                    # 🐧🍎  Linux / macOS entry point
 ├── bootstrap.ps1                   # 💠    Windows entry point
 │
 ├── bash/                           # Bash config (stowed → ~/)
 │   ├── .bashrc
-│   ├── .bash_aliases               # Shared aliases (also sourced by Zsh)
-│   └── .config/shell/
-│       ├── common.sh               # Interactive layer shared by bash + zsh (PATH, hooks, completions)
-│       ├── functions.sh            # y, extract, web search (also linked into omarchy/)
-│       └── mise-activate.sh        # mise runtime activation (bash + zsh)
+│   ├── .bash_aliases               # Default-profile aliases (bash + zsh)
+│   └── .config/
+│       ├── atuin/config.toml       # Shared Atuin settings (also linked into omarchy/ and Windows)
+│       ├── ripgreprc               # Shared ripgrep defaults (via RIPGREP_CONFIG_PATH)
+│       └── shell/
+│           ├── common.sh           # Interactive layer shared by bash + zsh (PATH, hooks, completions, local.sh)
+│           ├── aliases-common.sh   # Non-conflicting aliases shared with omarchy/
+│           ├── functions.sh        # y, extract, web search, caching (shared with omarchy/)
+│           ├── ssh-theme.sh        # Interactive SSH OSC tint wrapper (shared with omarchy/)
+│           └── mise-activate.sh    # mise runtime activation (bash + zsh)
 │
 ├── zsh/                            # Zsh config (stowed → ~/)
 │   ├── .zshrc                      # Oh My Zsh, Powerlevel10k, plugins
@@ -348,9 +356,7 @@ dotfiles/
 │   ├── .gitconfig                  # Includes dotfiles.gitconfig; editor, ignore file, aliases
 │   ├── .config/git/
 │   │   └── dotfiles.gitconfig      # Identity, signing key, delta (shared with omarchy/)
-│   ├── .gitignore_global
-│   ├── export_ssh.sh               # SSH key export utility
-│   └── import_ssh.sh               # SSH key import utility
+│   └── .gitignore_global
 │
 ├── vim/                            # Vim config (stowed → ~/)
 │   └── .vimrc
@@ -362,13 +368,18 @@ dotfiles/
 │       └── lua/plugins/            # Custom plugin specs
 │
 ├── omarchy/                        # Omarchy profile overlays (stowed → ~/ on Omarchy only)
-│   ├── .config/shell/
-│   │   ├── personal.sh             # Personal bash layer, sourced from Omarchy's ~/.bashrc
-│   │   └── functions.sh            # → bash/.config/shell/functions.sh
-│   ├── .config/starship/dotfiles.toml  # One-line starship prompt (via STARSHIP_CONFIG)
-│   └── .config/git/
-│       ├── dotfiles.gitconfig      # → git/.config/git/dotfiles.gitconfig, included from Omarchy's git config
-│       └── ignore                  # → git/.gitignore_global
+│   └── .config/
+│       ├── atuin/config.toml       # → bash/.config/atuin/config.toml
+│       ├── ripgreprc               # → bash/.config/ripgreprc
+│       ├── shell/
+│       │   ├── personal.sh         # Personal bash layer, sourced from Omarchy's ~/.bashrc
+│       │   ├── aliases-common.sh   # → bash/.config/shell/aliases-common.sh
+│       │   ├── functions.sh        # → bash/.config/shell/functions.sh
+│       │   └── ssh-theme.sh        # → bash/.config/shell/ssh-theme.sh
+│       ├── starship/dotfiles.toml  # One-line starship prompt (via STARSHIP_CONFIG)
+│       └── git/
+│           ├── dotfiles.gitconfig  # → git/.config/git/dotfiles.gitconfig, included from Omarchy's git config
+│           └── ignore              # → git/.gitignore_global
 │
 ├── tmux/                           # Tmux config (stowed → ~/)
 │   └── .tmux.conf                  # Ctrl+A prefix, mouse, renumber

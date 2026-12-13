@@ -1,3 +1,5 @@
 node_modules/
 docs/.vitepress/dist/
 docs/.vitepress/cache/
+bash/.config/shell/local.sh
+omarchy/.config/shell/local.sh

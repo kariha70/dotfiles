@@ -20,6 +20,8 @@ else
 fi
 
 if [ -n "$MISE_BIN" ]; then
+    # Generate activation per session: mise embeds session-specific PATH state
+    # in its activation output, so it must not be cached across shells.
     if [ -n "${ZSH_VERSION:-}" ]; then
         eval "$("$MISE_BIN" activate zsh)"
     elif [ -n "${BASH_VERSION:-}" ]; then

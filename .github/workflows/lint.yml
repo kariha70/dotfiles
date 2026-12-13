@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        default: ""
 
 jobs:
   shellcheck:
@@ -12,12 +17,14 @@ jobs:
     steps:
       - name: Checkout repo
         uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Install shellcheck
         run: sudo apt-get update && sudo apt-get install -y shellcheck
 
       - name: Run shellcheck
-        run: shellcheck bootstrap.sh install/*.sh install/lib/helpers.sh scripts/*.sh omarchy/.config/shell/personal.sh bash/.config/shell/*.sh
+        run: shellcheck bootstrap.sh install/*.sh install/lib/helpers.sh install/lib/releases.sh scripts/*.sh omarchy/.config/shell/personal.sh bash/.config/shell/*.sh
 
       - name: Validate version pins
         run: bash scripts/check-version-pins.sh
@@ -30,6 +37,8 @@ jobs:
     steps:
       - name: Checkout repo
         uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Install PSScriptAnalyzer
         run: pwsh -Command 'Install-Module -Name PSScriptAnalyzer -Force -Scope CurrentUser'

@@ -1,6 +1,6 @@
 # Indicating remote SSH sessions with terminal color
 
-_Research date: 2026-09-01_
+_Research date: 2026-09-01 — implemented in `bash/.config/shell/ssh-theme.sh` (symlinked into `omarchy/.config/shell/`) and `windows/powershell/Microsoft.PowerShell_profile.ps1`._
 
 ## Recommendation
 
@@ -76,7 +76,7 @@ Sources:
 
 ### 1. Shared Unix module
 
-Create `bash/.config/shell/ssh-theme.sh`, alongside the existing shared `nvm-lazy-load.sh`. Since the `bash` Stow package already maps this directory to `~/.config/shell/`, no bootstrap module or `STOW_DIRS` change is needed.
+Create `bash/.config/shell/ssh-theme.sh`, alongside the existing shared `mise-activate.sh`. Since the `bash` Stow package already maps this directory to `~/.config/shell/`, no bootstrap module or `STOW_DIRS` change is needed.
 
 Source it from both:
 
