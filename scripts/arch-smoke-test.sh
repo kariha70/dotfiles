@@ -40,6 +40,7 @@ shellcheck \
     "$ROOT_DIR/bootstrap.sh" \
     "$ROOT_DIR"/install/*.sh \
     "$ROOT_DIR/install/lib/helpers.sh" \
+    "$ROOT_DIR/install/lib/releases.sh" \
     "$ROOT_DIR"/scripts/*.sh \
     "$ROOT_DIR/omarchy/.config/shell/personal.sh" \
     "$ROOT_DIR"/bash/.config/shell/*.sh
