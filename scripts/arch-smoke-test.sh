@@ -40,7 +40,9 @@ shellcheck \
     "$ROOT_DIR/bootstrap.sh" \
     "$ROOT_DIR"/install/*.sh \
     "$ROOT_DIR/install/lib/helpers.sh" \
-    "$ROOT_DIR"/scripts/*.sh
+    "$ROOT_DIR"/scripts/*.sh \
+    "$ROOT_DIR/omarchy/.config/shell/personal.sh" \
+    "$ROOT_DIR"/bash/.config/shell/*.sh
 
 eval "$(mise env -s bash)"
 
@@ -71,5 +73,8 @@ fi
 
 # A second pass verifies package installs and stow operations are idempotent.
 bash "$ROOT_DIR/bootstrap.sh"
+
+# Exercise the Omarchy profile overlay in an isolated throwaway HOME.
+bash "$ROOT_DIR/scripts/test-omarchy-profile.sh"
 
 echo "Arch Linux bootstrap smoke test passed."

@@ -38,55 +38,78 @@ linux_declared() {
     esac
 }
 
-# command|Linux|Homebrew|Windows
+# Omarchy declarations:
+#   base            shipped in Omarchy's base image
+#   pkg:<pkg>       package listed in OMARCHY_PACKAGES (install/omarchy.sh)
+#   dev-env:<name>  default runtime in OMARCHY_DEV_ENVS (install/omarchy.sh)
+#   ai-cli:<name>   default agent in OMARCHY_AI_CLIS (install/omarchy.sh)
+omarchy_declared() {
+    local omarchy_sh="$ROOT_DIR/install/omarchy.sh"
+    case "$1" in
+        base)
+            return 0 ;;
+        pkg:*)
+            sed -n '/^OMARCHY_PACKAGES=(/,/^)/p' "$omarchy_sh" \
+                | grep -Eq "(^|[[:space:](])${1#pkg:}([[:space:])]|$)" ;;
+        dev-env:*)
+            grep -Eq "OMARCHY_DEV_ENVS-([^}]*[[:space:]])?${1#dev-env:}([[:space:]}]|$)" "$omarchy_sh" ;;
+        ai-cli:*)
+            grep -Eq "OMARCHY_AI_CLIS-([^}]*[[:space:]])?${1#ai-cli:}([[:space:]}]|$)" "$omarchy_sh" ;;
+        *)
+            return 1 ;;
+    esac
+}
+
+# command|Linux|Homebrew|Windows|Omarchy
 tool_declarations=(
-    'age|package:age|brew "age"|FiloSottile.age'
-    'atuin|release:atuin|brew "atuin"|Atuinsh.Atuin'
-    'bat|release:bat|brew "bat"|sharkdp.bat'
-    'btop|package:btop|brew "btop"|aristocratos.btop4win'
-    'btm|package:bottom|brew "bottom"|Clement.bottom'
-    'delta|release:delta|brew "git-delta"|dandavison.delta'
-    'direnv|package:direnv|brew "direnv"|direnv.direnv'
-    'dust|package:dust|brew "dust"|bootandy.dust'
-    'duf|package:duf|brew "duf"|muesli.duf'
-    'eza|EZA_KEY_FINGERPRINT|brew "eza"|eza-community.eza'
-    'fastfetch|release:fastfetch|brew "fastfetch"|Fastfetch-cli.Fastfetch'
-    'fd|release:fd|brew "fd"|sharkdp.fd'
-    'fzf|release:fzf|brew "fzf"|junegunn.fzf'
-    'gh|GH_APT_KEYRING_SHA256|brew "gh"|GitHub.cli'
-    'glow|release:glow|brew "glow"|charmbracelet.glow'
-    'go|go@|go@|GoLang.Go'
-    'node|node@|node@|CoreyButler.NVMforWindows'
-    'gping|package:gping|brew "gping"|orf.gping'
-    'helm|package:helm|brew "helm"|Helm.Helm'
-    'herdr|release:herdr|brew "herdr"|HERDR_WINDOWS_PREVIEW_TAG'
-    'http|package:httpie|brew "httpie"|HTTPie.HTTPie'
-    'hyperfine|release:hyperfine|brew "hyperfine"|sharkdp.hyperfine'
-    'jq|package:jq|brew "jq"|jqlang.jq'
-    'just|release:just|brew "just"|Casey.Just'
-    'kubectl|package:kubectl|brew "kubectl"|Kubernetes.kubectl'
-    'lazygit|release:lazygit|brew "lazygit"|JesseDuffield.lazygit'
-    'mlr|package:miller|brew "miller"|Miller.Miller'
-    'nvim|release:neovim|brew "neovim"|Neovim.Neovim'
-    'procs|package:procs|brew "procs"|dalance.procs'
-    'rg|package:ripgrep|brew "ripgrep"|BurntSushi.ripgrep.MSVC'
-    'shellcheck|package:shellcheck|brew "shellcheck"|koalaman.shellcheck'
-    'spf|release:superfile|brew "superfile"|yorukot.superfile'
-    'tldr|package:tealdeer|brew "tealdeer"|dbrgn.tealdeer'
-    'xh|package:xh|brew "xh"|ducaale.xh'
-    'yazi|release:yazi|brew "yazi"|sxyazi.yazi'
-    'zoxide|release:zoxide|brew "zoxide"|ajeetdsouza.zoxide'
-    'codex|@openai/codex|cask "codex"|OpenAI.Codex'
-    'claude|@anthropic-ai/claude-code|cask "claude-code"|Anthropic.ClaudeCode'
-    'copilot|@github/copilot|@github/copilot|GitHub.Copilot'
-    'pi|@earendil-works/pi-coding-agent|brew "pi-coding-agent"|EarendilWorks.pi'
+    'age|package:age|brew "age"|FiloSottile.age|pkg:age'
+    'atuin|release:atuin|brew "atuin"|Atuinsh.Atuin|pkg:atuin'
+    'bat|release:bat|brew "bat"|sharkdp.bat|base'
+    'btop|package:btop|brew "btop"|aristocratos.btop4win|base'
+    'btm|package:bottom|brew "bottom"|Clement.bottom|pkg:bottom'
+    'delta|release:delta|brew "git-delta"|dandavison.delta|pkg:git-delta'
+    'direnv|package:direnv|brew "direnv"|direnv.direnv|pkg:direnv'
+    'dust|package:dust|brew "dust"|bootandy.dust|pkg:dust'
+    'duf|package:duf|brew "duf"|muesli.duf|pkg:duf'
+    'eza|EZA_KEY_FINGERPRINT|brew "eza"|eza-community.eza|base'
+    'fastfetch|release:fastfetch|brew "fastfetch"|Fastfetch-cli.Fastfetch|base'
+    'fd|release:fd|brew "fd"|sharkdp.fd|base'
+    'fzf|release:fzf|brew "fzf"|junegunn.fzf|base'
+    'gh|GH_APT_KEYRING_SHA256|brew "gh"|GitHub.cli|base'
+    'glow|release:glow|brew "glow"|charmbracelet.glow|pkg:glow'
+    'go|go@|go@|GoLang.Go|dev-env:go'
+    'node|node@|node@|CoreyButler.NVMforWindows|base'
+    'gping|package:gping|brew "gping"|orf.gping|pkg:gping'
+    'helm|package:helm|brew "helm"|Helm.Helm|pkg:helm'
+    'herdr|release:herdr|brew "herdr"|HERDR_WINDOWS_PREVIEW_TAG|pkg:herdr'
+    'http|package:httpie|brew "httpie"|HTTPie.HTTPie|pkg:httpie'
+    'hyperfine|release:hyperfine|brew "hyperfine"|sharkdp.hyperfine|pkg:hyperfine'
+    'jq|package:jq|brew "jq"|jqlang.jq|base'
+    'just|release:just|brew "just"|Casey.Just|pkg:just'
+    'kubectl|package:kubectl|brew "kubectl"|Kubernetes.kubectl|pkg:kubectl'
+    'lazygit|release:lazygit|brew "lazygit"|JesseDuffield.lazygit|base'
+    'mlr|package:miller|brew "miller"|Miller.Miller|pkg:miller'
+    'nvim|release:neovim|brew "neovim"|Neovim.Neovim|base'
+    'procs|package:procs|brew "procs"|dalance.procs|pkg:procs'
+    'rg|package:ripgrep|brew "ripgrep"|BurntSushi.ripgrep.MSVC|base'
+    'shellcheck|package:shellcheck|brew "shellcheck"|koalaman.shellcheck|pkg:shellcheck'
+    'spf|release:superfile|brew "superfile"|yorukot.superfile|pkg:superfile'
+    'tldr|package:tealdeer|brew "tealdeer"|dbrgn.tealdeer|base'
+    'xh|package:xh|brew "xh"|ducaale.xh|pkg:xh'
+    'yazi|release:yazi|brew "yazi"|sxyazi.yazi|pkg:yazi'
+    'zoxide|release:zoxide|brew "zoxide"|ajeetdsouza.zoxide|base'
+    'codex|@openai/codex|cask "codex"|OpenAI.Codex|ai-cli:codex'
+    'claude|@anthropic-ai/claude-code|cask "claude-code"|Anthropic.ClaudeCode|ai-cli:claude'
+    'copilot|@github/copilot|@github/copilot|GitHub.Copilot|ai-cli:copilot'
+    'pi|@earendil-works/pi-coding-agent|brew "pi-coding-agent"|EarendilWorks.pi|pkg:pi-coding-agent'
 )
 
 for declaration in "${tool_declarations[@]}"; do
-    IFS='|' read -r command linux_token macos_token windows_token <<< "$declaration"
+    IFS='|' read -r command linux_token macos_token windows_token omarchy_token <<< "$declaration"
     linux_declared "$linux_token" || fail "$command is missing from Linux packages"
     contains "$macos_token" "${MACOS_FILES[@]}" || fail "$command is missing from macOS packages"
     contains "$windows_token" "${WINDOWS_FILES[@]}" || fail "$command is missing from Windows packages"
+    omarchy_declared "$omarchy_token" || fail "$command is missing from Omarchy packages"
 done
 
 echo "Cross-platform CLI declarations are synchronized."
