@@ -1,0 +1,10 @@
+# Shared Atuin configuration (Linux, macOS, Omarchy, and Windows).
+# Stowed/linked to ~/.config/atuin/config.toml.
+
+style = "compact"
+inline_height = 20
+# Press Enter to place the selected command on the prompt line instead of
+# running it immediately (prevents accidental execution of destructive commands).
+enter_accept = false
+# Up-arrow defaults to history from the current directory; Ctrl-R searches all.
+filter_mode_shell_up_key_binding = "directory"

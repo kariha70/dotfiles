@@ -1,0 +1,1 @@
+../../../bash/.config/shell/ssh-theme.sh

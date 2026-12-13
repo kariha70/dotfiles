@@ -1,0 +1,58 @@
+# shellcheck shell=bash
+# Highlight interactive SSH sessions with a temporary terminal tint via
+# xterm OSC 10/11/12 (foreground, background, cursor) and reset via
+# OSC 110/111/112 when ssh exits.
+#
+# Shared by default bash/zsh (common.sh) and Omarchy bash (personal.sh).
+# See docs/research/ssh-session-terminal-theme.md for design details.
+#
+# Configuration:
+#   SSH_THEME_ENABLED=0              Disable the wrapper
+#   SSH_THEME_FOREGROUND='#f8e7e7'   #RRGGBB foreground color
+#   SSH_THEME_BACKGROUND='#2b161b'   #RRGGBB background color
+#   SSH_THEME_CURSOR='#ff6b6b'       #RRGGBB cursor color
+
+_dotfiles_ssh_valid_hex() {
+    local re='^#[0-9A-Fa-f]{6}$'
+    [[ $1 =~ $re ]]
+}
+
+_dotfiles_ssh_reset_colors() {
+    # \033\134 is ESC \ (ST) without triggering shellcheck SC1003.
+    printf '\033]110\033\134\033]111\033\134\033]112\033\134'
+}
+
+ssh() {
+    local fg bg cur rc arg
+
+    # Skip when explicitly disabled, not attached to a TTY, or inside tmux
+    # (tmux/.tmux.conf keeps allow-passthrough off).
+    if [[ ${SSH_THEME_ENABLED:-1} == 0 || ! -t 0 || ! -t 1 || -n ${TMUX-} ]]; then
+        command ssh "$@"
+        return
+    fi
+
+    # Skip quick non-session flags (version, effective config, mux control).
+    for arg in "$@"; do
+        case "$arg" in
+            --) break ;;
+            -V | -G | -O | -O*)
+                command ssh "$@"
+                return
+                ;;
+        esac
+    done
+
+    fg="${SSH_THEME_FOREGROUND:-#f8e7e7}"
+    bg="${SSH_THEME_BACKGROUND:-#2b161b}"
+    cur="${SSH_THEME_CURSOR:-#ff6b6b}"
+    _dotfiles_ssh_valid_hex "$fg" || fg='#f8e7e7'
+    _dotfiles_ssh_valid_hex "$bg" || bg='#2b161b'
+    _dotfiles_ssh_valid_hex "$cur" || cur='#ff6b6b'
+
+    printf '\033]10;%s\033\134\033]11;%s\033\134\033]12;%s\033\134' "$fg" "$bg" "$cur"
+    command ssh "$@"
+    rc=$?
+    _dotfiles_ssh_reset_colors
+    return "$rc"
+}

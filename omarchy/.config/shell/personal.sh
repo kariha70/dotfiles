@@ -92,10 +92,18 @@ fi
 
 # --- Functions ---------------------------------------------------------------
 
-# y (yazi), extract, web_search/google/ddg, and the completion cache helper,
-# shared with the default profile (bash/.config/shell/functions.sh).
+# y (yazi), extract, web_search/google/ddg, completion cache helpers, and the
+# SSH terminal color wrapper, shared with the default profile.
 # shellcheck source=bash/.config/shell/functions.sh
 source "${XDG_CONFIG_HOME:-$HOME/.config}/shell/functions.sh"
+if [[ -f ${XDG_CONFIG_HOME:-$HOME/.config}/shell/ssh-theme.sh ]]; then
+    # shellcheck source=bash/.config/shell/ssh-theme.sh
+    source "${XDG_CONFIG_HOME:-$HOME/.config}/shell/ssh-theme.sh"
+fi
+
+if [[ -z ${RIPGREP_CONFIG_PATH-} && -f ${XDG_CONFIG_HOME:-$HOME/.config}/ripgreprc ]]; then
+    export RIPGREP_CONFIG_PATH="${XDG_CONFIG_HOME:-$HOME/.config}/ripgreprc"
+fi
 
 # --- Tool hooks and completions ----------------------------------------------
 
@@ -109,16 +117,11 @@ command -v gh &>/dev/null && _dotfiles_lazy_bash_completion gh gh completion -s 
 
 # --- Aliases -----------------------------------------------------------------
 
-# Listing: Omarchy's ls is already eza's long view (plus lsa, lt, lta); these
-# add the default profile's ll/la/l in the same style.
-if command -v eza &>/dev/null; then
-    alias ll='eza -lah --group-directories-first --icons=auto'
-    alias la='eza -a --group-directories-first --icons=auto'
-    alias l='eza -F --group-directories-first --icons=auto'
-else
-    alias ll='ls -alFh'
-    alias la='ls -A'
-    alias l='ls -CF'
+# Non-conflicting aliases shared with the default profile
+# (bash/.config/shell/aliases-common.sh).
+if [[ -f ${XDG_CONFIG_HOME:-$HOME/.config}/shell/aliases-common.sh ]]; then
+    # shellcheck source=bash/.config/shell/aliases-common.sh
+    source "${XDG_CONFIG_HOME:-$HOME/.config}/shell/aliases-common.sh"
 fi
 
 if command -v kubectl &>/dev/null; then
@@ -135,42 +138,6 @@ if command -v kubectl &>/dev/null; then
         }
         complete -o default -F _dotfiles_complete_k k 2>/dev/null
     fi
-fi
-command -v lazygit &>/dev/null && alias lg='lazygit'
-command -v bat &>/dev/null && alias cat='bat'
-alias py='python3'
-if command -v fzf &>/dev/null; then
-    alias fe='printenv | fzf'
-    if command -v bat &>/dev/null; then
-        alias fp="fzf --preview 'bat --style=numbers --color=always --line-range :500 {}'"
-    else
-        alias fp="fzf --preview 'cat {}'"
-    fi
-fi
-if command -v nvim &>/dev/null; then
-    alias v='nvim'
-    alias vim='nvim'
-fi
-alias mkdir='mkdir -p'
-alias grep='grep --color=auto'
-
-# tmux (Omarchy's t attaches to or creates the "Work" session)
-if command -v tmux &>/dev/null; then
-    alias ta='tmux attach -t'
-    alias tn='tmux new -s'
-fi
-
-# Git (Omarchy provides g, gcm, gcam, gcad, and the ga/gd worktree functions)
-alias gs='git status'
-alias gc='git commit'
-alias gco='git checkout'
-alias gb='git branch'
-alias gp='git pull'
-alias gl='git log --graph --pretty=format:"%Cred%h%Creset -%C(yellow)%d%Creset %s %Cgreen(%cr) %C(bold blue)<%an>%Creset" --abbrev-commit'
-
-if command -v code-insiders &>/dev/null; then
-    alias code-p='code-insiders --user-data-dir ~/.code-data/kariha70'
-    alias code-w='code-insiders --user-data-dir ~/.code-data/michag'
 fi
 
 # --- History -----------------------------------------------------------------
@@ -192,6 +159,12 @@ if command -v atuin &>/dev/null; then
             _dotfiles_cached_completion atuin-init atuin init bash
         fi
     fi
+fi
+
+# Machine-specific untracked overrides (tokens, work aliases, env vars).
+if [[ -f ${XDG_CONFIG_HOME:-$HOME/.config}/shell/local.sh ]]; then
+    # shellcheck source=/dev/null
+    source "${XDG_CONFIG_HOME:-$HOME/.config}/shell/local.sh"
 fi
 
 if [[ -n ${BLE_VERSION-} ]]; then

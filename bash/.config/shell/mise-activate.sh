@@ -21,9 +21,17 @@ fi
 
 if [ -n "$MISE_BIN" ]; then
     if [ -n "${ZSH_VERSION:-}" ]; then
-        eval "$("$MISE_BIN" activate zsh)"
+        if declare -f _dotfiles_cached_completion >/dev/null 2>&1; then
+            _dotfiles_cached_completion mise-activate "$MISE_BIN" activate zsh
+        else
+            eval "$("$MISE_BIN" activate zsh)"
+        fi
     elif [ -n "${BASH_VERSION:-}" ]; then
-        eval "$("$MISE_BIN" activate bash)"
+        if declare -F _dotfiles_cached_completion >/dev/null 2>&1; then
+            _dotfiles_cached_completion mise-activate "$MISE_BIN" activate bash
+        else
+            eval "$("$MISE_BIN" activate bash)"
+        fi
     fi
 fi
 unset MISE_BIN
