@@ -91,7 +91,7 @@ Bootstrap uses `apt` on Ubuntu and `pacman` on Arch Linux. Arch-native packages 
 <details>
 <summary><strong>🅾️ Omarchy</strong></summary>
 
-Auto-detected. [Omarchy](https://omarchy.org/) already ships bash + starship, mise, zoxide, fzf, eza, LazyVim, tmux, fonts, gh, Node.js, uv, and herdr/pi wired into its themes, so the **Omarchy profile** keeps them and only adds a personal layer:
+Auto-detected. [Omarchy](https://omarchy.org/) already ships bash + starship, mise, zoxide, fzf, eza, LazyVim, tmux, fonts, Node.js, uv, and herdr/pi wired into its themes, so the **Omarchy profile** keeps them and only adds a personal layer:
 
 - Keeps **bash** and Omarchy's own `~/.bashrc`, `~/.config/git/config`, Neovim, and tmux configs
 - Installs extras with `omarchy pkg add`, Go/Bun with `omarchy install dev-env`, and on-demand AI CLIs (`claude`, `codex`, `copilot`) with `omarchy install ai cli`
@@ -99,7 +99,9 @@ Auto-detected. [Omarchy](https://omarchy.org/) already ships bash + starship, mi
 - Ports the zsh extras to bash (atuin, extract, web search, git aliases); `OMARCHY_BLESH=1` adds ble.sh autosuggestions and syntax highlighting
 - Skips Oh My Zsh, Powerlevel10k, fonts, the zsh login shell, and the SSH server
 
-See [docs/guide/platforms.md](docs/guide/platforms.md#omarchy) for details. `DOTFILES_PROFILE=default` forces the full profile.
+Use `just dry-run` to preview changes, `just doctor` to check the installation, and `just restow` to repair missing links and includes. `just benchmark` compares Bash startup with the stock Omarchy shell. Preview removal with `./bootstrap.sh --uninstall-omarchy --dry-run` before using `just uninstall-omarchy`.
+
+See [docs/guide/platforms.md](docs/guide/platforms.md#omarchy) for package groups, migration and backup behavior. `DOTFILES_PROFILE=default` forces the full profile.
 
 </details>
 
@@ -145,11 +147,13 @@ Parallel bootstrap flow using `winget` and PowerShell modules:
 
 ## ⚙️ Configuration
 
+GNU Stow and Python 3.8+ are required for Unix configuration changes. The default bootstrap installs these prerequisites. Omarchy provides Python and installs Stow through its package manager.
+
 ### Environment Variables
 
 | Variable | Effect |
 |----------|--------|
-| `ONLY_STOW=1` | Skip all installers — only symlink configs |
+| `ONLY_STOW=1` | Skip package and runtime installers. Stow and post-stow configuration still run |
 | `SKIP_<STEP>=1` | Skip a specific step (see full list below) |
 | `APPLY_MACOS_DEFAULTS=1` | Opt-in to macOS system preferences |
 | `EXTRA_TOOLS="pkg1 pkg2"` | Additional apt or pacman packages to install |
@@ -159,8 +163,9 @@ Parallel bootstrap flow using `winget` and PowerShell modules:
 | `UPGRADE_PACKAGES=1` | Also upgrade already-installed apt, Homebrew, and winget packages |
 | `GIT_FROM_PPA=1` | Ubuntu only: install Git from the [git-core PPA](https://launchpad.net/~git-core/+archive/ubuntu/ppa) |
 | `DOTFILES_PROFILE=default\|omarchy` | Force the full profile or the Omarchy profile (auto-detected by default) |
+| `OMARCHY_GROUPS="terminal development kubernetes ai azure"` | Select optional groups. All five are enabled by default. Use `""` for the core only |
 | `OMARCHY_BLESH=1` | Omarchy: install ble.sh 0.4 (`blesh-git`) from the AUR (bash autosuggestions + syntax highlighting) |
-| `OMARCHY_DEV_ENVS="go bun"` | Omarchy: runtimes installed with `omarchy install dev-env` (`""` for none) |
+| `OMARCHY_DEV_ENVS="go bun"` | Omarchy development runtimes. Existing global mise versions are respected. Use `""` for none |
 | `OMARCHY_AI_CLIS="claude codex copilot"` | Omarchy: AI coding CLIs installed with `omarchy install ai cli` (`""` for none) |
 | `AUTO_INSTALL_STOW=0` | Disable automatic `stow` installation when `stow` is missing during stow step |
 | `SSH_THEME_ENABLED=0` | Disable temporary OSC 10/11/12 terminal tinting during interactive `ssh` sessions (`SSH_THEME_FOREGROUND`, `SSH_THEME_BACKGROUND`, `SSH_THEME_CURSOR` override `#RRGGBB` colors) |
@@ -171,7 +176,7 @@ Parallel bootstrap flow using `winget` and PowerShell modules:
 **Linux/macOS** (`SKIP_<STEP>=1`):
 `MACOS` · `PACKAGES` · `GIT_PPA` · `GH` · `SSH` · `OHMYZSH` · `FONTS` · `MISE` · `BUN` · `RELEASE_TOOLS` · `TMUX` · `NEOVIM` · `EZA` · `UV` · `AZURE_CLI` · `AI_TOOLS` · `RUST` · `WSL` · `MACOS_DEFAULTS` · `STOW` · `GIT_CONFIG` · `GIT_SIGNING` · `GIT_CREDENTIALS` · `SHELL`
 
-Omarchy profile: `OMARCHY` · `RUST` · `AZURE_CLI` · `STOW` · `GIT_CONFIG` · `OMARCHY_CONFIG`
+Omarchy profile: `OMARCHY` · `GH` · `RUST` · `AZURE_CLI` · `STOW` · `GIT_CONFIG` · `OMARCHY_CONFIG`
 
 Individual release tools: `SKIP_<TOOL>=1`, e.g. `SKIP_LAZYGIT`, `SKIP_FZF` (see `RELEASE_TOOLS` in `install/lib/releases.sh`).
 
@@ -372,6 +377,7 @@ dotfiles/
 │       ├── atuin/config.toml       # → bash/.config/atuin/config.toml
 │       ├── ripgreprc               # → bash/.config/ripgreprc
 │       ├── shell/
+│       │   ├── blesh.sh            # Optional ble.sh and Starship integration
 │       │   ├── personal.sh         # Personal bash layer, sourced from Omarchy's ~/.bashrc
 │       │   ├── aliases-common.sh   # → bash/.config/shell/aliases-common.sh
 │       │   ├── functions.sh        # → bash/.config/shell/functions.sh

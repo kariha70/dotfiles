@@ -6,7 +6,7 @@ Customize the bootstrap behavior with environment variables, skip flags, and loc
 
 | Variable | Effect |
 |----------|--------|
-| `ONLY_STOW=1` | Skip all installers — only symlink configs |
+| `ONLY_STOW=1` | Skip package and runtime installers. Stow and post-stow configuration still run |
 | `SKIP_<STEP>=1` | Skip a specific step (see [full list below](#skip-flags)) |
 | `APPLY_MACOS_DEFAULTS=1` | Opt-in to macOS system preferences automation |
 | `EXTRA_TOOLS="pkg1 pkg2"` | Additional apt or pacman packages to install alongside defaults |
@@ -16,14 +16,15 @@ Customize the bootstrap behavior with environment variables, skip flags, and loc
 | `UPGRADE_PACKAGES=1` | Also upgrade already-installed apt, Homebrew, and winget packages (pinned tools always upgrade to their pin) |
 | `GIT_FROM_PPA=1` | Ubuntu only: install Git from the git-core PPA instead of the distro package |
 | `DOTFILES_PROFILE=default\|omarchy` | Force the full profile or the [Omarchy profile](./platforms.md#omarchy) (auto-detected by default) |
+| `OMARCHY_GROUPS="terminal development kubernetes ai azure"` | Select optional groups. All five are enabled by default. Use `""` for the core only |
 | `OMARCHY_BLESH=1` | Omarchy: install ble.sh 0.4 (`blesh-git`) from the AUR for bash autosuggestions and syntax highlighting |
-| `OMARCHY_DEV_ENVS="go bun"` | Omarchy: runtimes installed with `omarchy install dev-env` (`""` for none) |
+| `OMARCHY_DEV_ENVS="go bun"` | Omarchy development runtimes. Existing global mise versions are respected. Use `""` for none |
 | `OMARCHY_AI_CLIS="claude codex copilot"` | Omarchy: AI coding CLIs installed with `omarchy install ai cli` (`""` for none) |
 | `AUTO_INSTALL_STOW=0` | Disable automatic `stow` installation when `stow` is missing during the stow step |
 | `SSH_THEME_ENABLED=0` | Disable temporary OSC 10/11/12 terminal tinting during interactive `ssh` sessions (`SSH_THEME_FOREGROUND`, `SSH_THEME_BACKGROUND`, `SSH_THEME_CURSOR` override `#RRGGBB` colors; automatically skipped in tmux and non-TTY sessions) |
 
 ::: tip Stow-only mode
-Run `ONLY_STOW=1 ./bootstrap.sh` to re-link configs without re-running any installers. Useful after editing a dotfile.
+Run `ONLY_STOW=1 ./bootstrap.sh` to re-link configs and repair hooks. This requires Python 3.8+ and GNU Stow. Set `AUTO_INSTALL_STOW=0` to prevent automatic Stow installation. Preview with `./bootstrap.sh --dry-run`.
 :::
 
 ## SKIP Flags
@@ -37,7 +38,7 @@ Use `SKIP_<STEP>=1` to disable individual bootstrap steps.
 | `SKIP_MACOS` | macOS Homebrew bundle |
 | `SKIP_PACKAGES` | Base apt or pacman packages |
 | `SKIP_GIT_PPA` | Opt-in git-core PPA step |
-| `SKIP_GH` | GitHub CLI from the official apt repository |
+| `SKIP_GH` | GitHub CLI from the apt repository or Omarchy’s curated installer |
 | `SKIP_SSH` | SSH server setup |
 | `SKIP_OHMYZSH` | Oh My Zsh + plugins + Powerlevel10k |
 | `SKIP_FONTS` | MesloLGS Nerd Font installation |

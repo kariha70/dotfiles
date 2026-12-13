@@ -8,6 +8,12 @@
 set -e
 set -o pipefail
 
+# Keep the caller's XDG paths, skip flags and interactive settings out of fixtures.
+if [[ ${DOTFILES_TEST_CLEAN-} != 1 ]]; then
+    exec env -i DOTFILES_TEST_CLEAN=1 PATH="$PATH" TERM="${TERM:-dumb}" TMPDIR="${TMPDIR:-/tmp}" \
+        HOME="$HOME" USER="${USER:-test}" bash "$0"
+fi
+
 SOURCE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TEST_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/dotfiles-omarchy-profile.XXXXXX")"
 TEST_HOME="$TEST_ROOT/home"
@@ -33,6 +39,7 @@ mkdir -p "$FAKE_OMARCHY/default/bash" "$TEST_HOME/.config/git" "$TEST_HOME/.conf
 cat >"$FAKE_OMARCHY/default/bash/rc" <<'EOF'
 alias g='git'
 ga() { echo "omarchy worktree"; }
+ssh() { echo "native ssh"; command ssh "$@"; }
 EOF
 cat >"$TEST_HOME/.bashrc" <<'EOF'
 [[ $- != *i* ]] && return
@@ -167,6 +174,13 @@ PATH="$SSH_BIN:$PATH" bash -c '
     [ "$out" = "stub-ssh:-V" ] || exit 1
 ' _ "$SOURCE_ROOT/bash/.config/shell/ssh-theme.sh" || fail "ssh-theme.sh checks failed"
 
+# Re-sourcing the layer must not wrap itself. Even when tinting is disabled
+# the native function runs, with arguments and exit status unchanged.
+# shellcheck disable=SC2016
+native="$(HOME="$TEST_HOME" OMARCHY_PATH="$FAKE_OMARCHY" DOTFILES_BLESH=0 PATH="$SSH_BIN:$PATH" \
+    bash -ic 'source ~/.config/shell/personal.sh; SSH_THEME_ENABLED=0 ssh -V; echo "rc=$?"' 2>/dev/null </dev/null)"
+[[ $native == $'native ssh\nstub-ssh:-V\nrc=42' ]] || fail "Omarchy SSH forwarding failed"
+
 # Interrupting ssh with Ctrl-C in an interactive PTY must still emit OSC 110
 # reset, return 130, and restore any pre-existing INT trap.
 if command -v python3 >/dev/null 2>&1; then
@@ -176,7 +190,26 @@ printf 'READY\n'
 exec sleep 30
 EOF
     chmod +x "$SSH_BIN/ssh"
-    pty_out="$(python3 - "$SOURCE_ROOT/bash/.config/shell/ssh-theme.sh" "$SSH_BIN" <<'PY'
+    # Exercise ble.sh and Starship integration in a PTY without installing
+    # an AUR package. Substitute the fixture path in a private module copy.
+    ble="$TEST_ROOT/ble.sh"
+    cat >"$ble" <<'BLE'
+[[ $1 == --attach=none ]] || return 1
+BLE_VERSION=0.4.0
+ble-attach() { echo "BLE ATTACHED"; }
+BLE
+    cat >"$SSH_BIN/pacman" <<'STUB'
+#!/bin/bash
+echo 'ble.sh is owned by blesh-git 0.4.0-1'
+STUB
+    cat >"$SSH_BIN/starship" <<'STUB'
+#!/bin/bash
+echo 'echo "STARSHIP REHOOKED"'
+STUB
+    chmod +x "$SSH_BIN/pacman" "$SSH_BIN/starship"
+    sed "s|/usr/share/blesh/ble.sh|$ble|g" "$SOURCE_ROOT/omarchy/.config/shell/blesh.sh" >"$TEST_ROOT/blesh.sh"
+    mv -f "$TEST_ROOT/blesh.sh" "$TEST_HOME/.config/shell/blesh.sh"
+    pty_out="$(HOME="$TEST_HOME" OMARCHY_PATH="$FAKE_OMARCHY" python3 - "$TEST_HOME/.bashrc" "$SSH_BIN" <<'PY'
 import os, pty, select, sys, time
 script, stub_bin = sys.argv[1], sys.argv[2]
 pid, master = pty.fork()
@@ -185,7 +218,7 @@ if pid == 0:
     os.environ.pop("TMUX", None)
     os.execvp("bash", [
         "bash", "--norc", "--noprofile", "-i", "-c",
-        f'source "{script}"; trap "echo OLD_TRAP" INT; ssh demo.example; echo "RC=$? AFTER_TRAP=$(trap -p INT)"',
+        f'starship_precmd() {{ :; }}; source "{script}"; trap "echo OLD_TRAP" INT; ssh demo.example; echo "RC=$? AFTER_TRAP=$(trap -p INT)"',
     ])
 buf = b""
 deadline = time.time() + 5
@@ -217,6 +250,9 @@ PY
     )"
     grep -Fq $'\033]10;#f8e7e7\033\\' <<<"$pty_out" || fail "PTY ssh did not emit OSC 10 tint"
     grep -Fq $'\033]110\033\\' <<<"$pty_out" || fail "Ctrl-C during PTY ssh did not emit OSC 110 reset"
+    grep -Fq "native ssh" <<<"$pty_out" || fail "tint bypassed native ssh"
+    grep -Fq "BLE ATTACHED" <<<"$pty_out" || fail "ble.sh failed to attach"
+    grep -Fq "STARSHIP REHOOKED" <<<"$pty_out" || fail "Starship was not reinitialized"
     grep -Fq "RC=130" <<<"$pty_out" || fail "Ctrl-C during PTY ssh did not preserve exit code 130"
     grep -Fq "OLD_TRAP" <<<"$pty_out" || fail "Ctrl-C during PTY ssh did not restore pre-existing INT trap"
 fi
@@ -365,8 +401,9 @@ cat >"$STUB_BIN/mise" <<'EOF'
 #!/bin/bash
 if [ "$1" = "ls" ]; then
     for arg in "$@"; do
-        [ "$arg" = "go" ] && { echo "go 1.24.0"; exit 0; }
+        [ "$arg" = "go" ] && { echo '[{"installed":true}]'; exit 0; }
     done
+    echo '[]'
     exit 0
 fi
 exit 1
@@ -380,6 +417,7 @@ if [ "\$1 \$2 \$3 \$4" = "install ai cli --check" ]; then
 fi
 exit 0
 EOF
+cp "$TEST_ROOT/bin/gh" "$STUB_BIN/gh"
 chmod +x "$STUB_BIN/pacman" "$STUB_BIN/mise" "$STUB_BIN/omarchy"
 HOME="$TEST_HOME" OMARCHY_PATH="$FAKE_OMARCHY" DOTFILES_PROFILE=omarchy \
     EXTRA_TOOLS="conflictpkg" OMARCHY_BLESH=1 PATH="$STUB_BIN:$PATH" \
@@ -393,7 +431,7 @@ grep -Fqx "omarchy install ai cli codex" "$TEST_ROOT/installer.calls" || fail "i
 grep -Fqx "omarchy install ai cli copilot" "$TEST_ROOT/installer.calls" || fail "install/omarchy.sh did not install copilot"
 grep -Fqx "omarchy install ai cli claude" "$TEST_ROOT/installer.calls" && fail "install/omarchy.sh reinstalled existing claude"
 grep -Fqx "omarchy pkg aur accessible" "$TEST_ROOT/installer.calls" || fail "install/omarchy.sh did not check AUR accessibility"
-grep -Fqx "omarchy pkg drop blesh" "$TEST_ROOT/installer.calls" || fail "install/omarchy.sh did not drop blesh via omarchy pkg drop"
+grep -Fqx "omarchy pkg drop blesh" "$TEST_ROOT/installer.calls" && fail "install/omarchy.sh removed blesh before replacement"
 grep -Fqx "omarchy pkg aur add blesh-git" "$TEST_ROOT/installer.calls" || fail "install/omarchy.sh did not install blesh-git"
 
 # The prompt configs parse cleanly (when starship is available).
@@ -405,4 +443,13 @@ if command -v starship >/dev/null 2>&1; then
     done
 fi
 
+# Exercise real Omarchy definitions when installed, plus a fixture collision.
+if [[ -r /usr/share/omarchy/default/bash/rc ]]; then
+    bash "$SOURCE_ROOT/scripts/omarchy-shell.sh" check
+fi
+echo "alias gs='omarchy-only'" >>"$FAKE_OMARCHY/default/bash/rc"
+if OMARCHY_PATH="$FAKE_OMARCHY" bash "$SOURCE_ROOT/scripts/omarchy-shell.sh" check >"$TEST_ROOT/collision" 2>&1; then
+    fail "missed alias collision"
+fi
+grep -Fq "Omarchy alias changed: gs" "$TEST_ROOT/collision" || fail "wrong alias collision diagnostic"
 echo "Omarchy profile test passed."

@@ -8,6 +8,12 @@
 set -e
 set -o pipefail
 
+# Keep the caller's XDG paths, skip flags and interactive settings out of fixtures.
+if [[ ${DOTFILES_TEST_CLEAN-} != 1 ]]; then
+    exec env -i DOTFILES_TEST_CLEAN=1 PATH="$PATH" TERM="${TERM:-dumb}" TMPDIR="${TMPDIR:-/tmp}" \
+        HOME="$HOME" USER="${USER:-test}" bash "$0"
+fi
+
 SOURCE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TEST_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/dotfiles-default-profile.XXXXXX")"
 TEST_HOME="$TEST_ROOT/home"

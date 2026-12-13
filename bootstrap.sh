@@ -7,11 +7,17 @@ DOTFILES_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 # shellcheck source=install/lib/helpers.sh
 source "$DOTFILES_DIR/install/lib/helpers.sh"
 
-# Run apt/pacman index updates at most once per bootstrap.
-export APT_UPDATE_SENTINEL="${APT_UPDATE_SENTINEL:-/tmp/dotfiles_apt_updated_$$}"
-export PACMAN_UPDATE_SENTINEL="${PACMAN_UPDATE_SENTINEL:-/tmp/dotfiles_pacman_updated_$$}"
-rm -f "$APT_UPDATE_SENTINEL" "$PACMAN_UPDATE_SENTINEL" 2>/dev/null || true
-export DOTFILES_BOOTSTRAP=1
+source "$DOTFILES_DIR/install/lib/omarchy.sh"
+
+DRY_RUN=0
+UNINSTALL=0
+for option in "$@"; do
+    case "$option" in
+        --dry-run) DRY_RUN=1 ;;
+        --uninstall-omarchy) UNINSTALL=1; export DOTFILES_PROFILE=omarchy ;;
+        *) echo "Usage: ./bootstrap.sh [--dry-run] [--uninstall-omarchy]" >&2; exit 2 ;;
+    esac
+done
 
 # Installers run in this order. Each one decides for itself whether it applies
 # to the current platform (macOS, Ubuntu, Arch, WSL). Skip one with
@@ -39,7 +45,7 @@ INSTALL_STEPS=(
 )
 
 # Omarchy (omarchy.org) already ships bash with starship, mise, zoxide, fzf,
-# eza, Neovim (LazyVim), tmux, fonts, gh, Node.js, uv, and herdr/pi, all wired
+# eza, Neovim (LazyVim), tmux, fonts, Node.js, uv, and herdr/pi, all wired
 # into its theme system. On Omarchy only the extras run (including on-demand AI
 # CLIs via `omarchy install ai cli`), and configs are layered on top of
 # Omarchy's own files instead of replacing them.
@@ -77,7 +83,7 @@ CONFLICT_FILES=(
     .vimrc .zshrc .zlogin .tmux.conf .config/nvim
 )
 OMARCHY_CONFLICT_FILES=(
-    .config/shell/personal.sh .config/shell/functions.sh
+    .config/shell/personal.sh .config/shell/blesh.sh .config/shell/functions.sh
     .config/shell/aliases-common.sh .config/shell/ssh-theme.sh
     .config/starship/dotfiles.toml
     .config/atuin/config.toml .config/ripgreprc
@@ -90,7 +96,11 @@ REAL_CONFIG_DIRS=(.config/git .config/atuin .config/shell)
 OMARCHY_REAL_CONFIG_DIRS=(.config/git .config/shell .config/starship .config/atuin)
 
 if is_omarchy; then
+    require_omarchy_config_home
     PROFILE="omarchy"
+    PREVIOUS_DIRS=("${STOW_DIRS[@]}")
+    PREVIOUS_FILES=("${CONFLICT_FILES[@]}")
+    PREVIOUS_CONFIG_DIRS=("${REAL_CONFIG_DIRS[@]}")
     INSTALL_STEPS=("${OMARCHY_INSTALL_STEPS[@]}")
     CONFIG_STEPS=("${OMARCHY_CONFIG_STEPS[@]}")
     STOW_DIRS=("${OMARCHY_STOW_DIRS[@]}")
@@ -98,6 +108,9 @@ if is_omarchy; then
     REAL_CONFIG_DIRS=("${OMARCHY_REAL_CONFIG_DIRS[@]}")
 else
     PROFILE="default"
+    PREVIOUS_DIRS=("${OMARCHY_STOW_DIRS[@]}")
+    PREVIOUS_FILES=("${OMARCHY_CONFLICT_FILES[@]}")
+    PREVIOUS_CONFIG_DIRS=("${OMARCHY_REAL_CONFIG_DIRS[@]}")
 fi
 
 # run_step <NAME> <script> [config]: config steps also run with ONLY_STOW.
@@ -109,34 +122,18 @@ run_step() {
         echo "Skipping $name (via $skip_var)."
     else
         echo "==> $name"
-        bash "$script"
-    fi
-}
-
-# Return 0 when a dangling link points at a stow package path, e.g. after the
-# repository moved.
-is_stale_stow_link() {
-    local target="$1" relative_path="$2" link_target package
-    link_target="$(readlink "$target")" || return 1
-    for package in "${STOW_DIRS[@]}"; do
-        if [ -e "$DOTFILES_DIR/$package/$relative_path" ]; then
-            case "/$link_target" in
-                *"/$package/$relative_path") return 0 ;;
+        if (( DRY_RUN )); then
+            case "$name" in
+                OMARCHY) bash "$script" --dry-run ;;
+                OMARCHY_CONFIG) bash "$script" preview ;;
+                RUST) echo "Would check rustup and the active Rust toolchain." ;;
+                AZURE_CLI) echo "Would install azure-cli if az is missing." ;;
+                *) echo "Would run $script" ;;
             esac
+        else
+            bash "$script"
         fi
-    done
-    return 1
-}
-
-# Return 0 when a live directory symlink is a folded stow link into this repo.
-is_folded_stow_dir() {
-    local target="$1" relative_path="$2" package
-    for package in "${STOW_DIRS[@]}"; do
-        if [ -d "$DOTFILES_DIR/$package/$relative_path" ] && [ "$target" -ef "$DOTFILES_DIR/$package/$relative_path" ]; then
-            return 0
-        fi
-    done
-    return 1
+    fi
 }
 
 ensure_stow() {
@@ -162,47 +159,49 @@ ensure_stow() {
 }
 
 stow_configs() {
-    local dir file target timestamp extra_files=()
-    ensure_stow || return 1
-
-    timestamp="$(date +%Y%m%d_%H%M%S)"
-    if [ -n "${EXTRA_CONFLICT_FILES:-}" ]; then
-        read -r -a extra_files <<<"$EXTRA_CONFLICT_FILES"
+    local action="$PROFILE" flags=()
+    if (( DRY_RUN )) || [[ ${1:-} == preflight ]]; then
+        flags+=(--preview)
+    elif (( ! UNINSTALL )); then
+        ensure_stow
     fi
-
-    echo "Checking for existing config files..."
-    for dir in "${REAL_CONFIG_DIRS[@]}"; do
-        target="$HOME/$dir"
-        if [ -L "$target" ] && [ ! -e "$target" ] && is_stale_stow_link "$target" "$dir"; then
-            echo "  Removing stale symlink $dir -> $(readlink "$target")"
-            rm -- "$target"
-        elif [ -L "$target" ] && is_folded_stow_dir "$target" "$dir"; then
-            echo "  Unfolding directory symlink $dir"
-            rm -- "$target"
-        fi
-    done
-
-    for file in "${CONFLICT_FILES[@]}" "${extra_files[@]}"; do
-        target="$HOME/$file"
-        if [ -L "$target" ] && [ ! -e "$target" ] && is_stale_stow_link "$target" "$file"; then
-            echo "  Removing stale symlink $file -> $(readlink "$target")"
-            rm -- "$target"
-        elif [ -e "$target" ] && [ ! -L "$target" ] && [ ! -L "$(dirname "$target")" ]; then
-            echo "  Backing up existing $file to $target.backup.$timestamp"
-            mv "$target" "$target.backup.$timestamp"
-        fi
-    done
-
-    # Keep shared ~/.config subdirectories real: stow would otherwise fold
-    # them into links to the repository, and anything written there would land
-    # in git.
-    for dir in "${REAL_CONFIG_DIRS[@]}"; do
-        mkdir -p "$HOME/$dir"
-    done
-
-    echo "Stowing configurations..."
-    stow -v -R -t "$HOME" -d "$DOTFILES_DIR" "${STOW_DIRS[@]}"
+    if (( UNINSTALL )); then
+        action=uninstall
+    elif ! is_true "${SKIP_OMARCHY_CONFIG:-0}"; then
+        flags+=(--hooks)
+    fi
+    command -v python3 >/dev/null || { echo "Python 3 is required to manage Stow backups." >&2; return 1; }
+    python3 -B "$DOTFILES_DIR/install/lib/stow.py" "$action" "${flags[@]}" \
+        --packages "${STOW_DIRS[@]}" --previous "${PREVIOUS_DIRS[@]}" \
+        --files "${CONFLICT_FILES[@]}" --old-files "${PREVIOUS_FILES[@]}" \
+        --dirs "${REAL_CONFIG_DIRS[@]}" --old-dirs "${PREVIOUS_CONFIG_DIRS[@]}"
 }
+
+if (( UNINSTALL )); then
+    stow_configs
+    exit 0
+fi
+if [[ $PROFILE == omarchy ]]; then
+    omarchy_options
+    omarchy_group development || export SKIP_RUST=1
+    omarchy_group azure || export SKIP_AZURE_CLI=1
+fi
+
+# Catch conflicts before running any package or runtime installers. Recheck
+# at Stow time in case an installer created a new configuration file.
+if [[ $PROFILE == omarchy ]] && (( ! DRY_RUN )) && ! is_true "${SKIP_STOW:-0}" && ! is_true "${ONLY_STOW:-0}"; then
+    stow_configs preflight >/dev/null
+fi
+
+if (( ! DRY_RUN )); then
+    # Run apt/pacman index updates at most once per bootstrap.
+    export APT_UPDATE_SENTINEL="${APT_UPDATE_SENTINEL:-/tmp/dotfiles_apt_updated_$$}"
+    export PACMAN_UPDATE_SENTINEL="${PACMAN_UPDATE_SENTINEL:-/tmp/dotfiles_pacman_updated_$$}"
+    rm -f "$APT_UPDATE_SENTINEL" "$PACMAN_UPDATE_SENTINEL" 2>/dev/null || true
+    export DOTFILES_BOOTSTRAP=1
+else
+    echo "Dry run. No packages or configurations will be changed."
+fi
 
 echo "Bootstrapping dotfiles from $DOTFILES_DIR ($PROFILE profile)..."
 
@@ -211,7 +210,7 @@ for step in "${INSTALL_STEPS[@]}"; do
 done
 
 # Shared VS Code Insiders user data directories (only when installed).
-if command -v code-insiders >/dev/null 2>&1; then
+if (( ! DRY_RUN )) && command -v code-insiders >/dev/null 2>&1; then
     mkdir -p "$HOME/.code-data/kariha70" "$HOME/.code-data/michag"
 fi
 
@@ -225,4 +224,4 @@ for step in "${CONFIG_STEPS[@]}"; do
     run_step "${step%%:*}" "${step#*:}" config
 done
 
-echo "Dotfiles bootstrap complete!"
+if (( DRY_RUN )); then echo "Dry run complete."; else echo "Dotfiles bootstrap complete!"; fi

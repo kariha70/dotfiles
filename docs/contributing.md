@@ -67,10 +67,11 @@ Every installer **must** source `install/lib/helpers.sh` at the top — never co
 Run ShellCheck before committing:
 
 ```bash
-shellcheck install/*.sh install/lib/helpers.sh
+just lint
+just test
 ```
 
-CI runs ShellCheck and PSScriptAnalyzer automatically on every push and PR.
+CI runs ShellCheck and PSScriptAnalyzer automatically on every push and PR. The profile tests use disposable homes. Omarchy tests exercise migration, rollback, package selection and shell hooks. On an Omarchy host they also load the installed Bash defaults to detect collisions. Keep the target lists in `bootstrap.sh` in sync when adding Stow files so migration and rollback can account for them.
 
 ## Commit Conventions
 

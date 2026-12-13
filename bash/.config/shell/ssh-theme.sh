@@ -30,13 +30,21 @@ _dotfiles_ssh_get_trap() {
     fi
 }
 
+_dotfiles_ssh_run() {
+    if [[ -n ${BASH_VERSION-} ]] && declare -F _dotfiles_omarchy_ssh >/dev/null; then
+        _dotfiles_omarchy_ssh "$@"
+    else
+        command ssh "$@"
+    fi
+}
+
 ssh() {
     local fg bg cur rc arg old_int old_term interrupted=0
 
     # Skip when explicitly disabled, not attached to a TTY, or inside tmux
     # (tmux/.tmux.conf keeps allow-passthrough off).
     if [[ ${SSH_THEME_ENABLED:-1} == 0 || ! -t 0 || ! -t 1 || -n ${TMUX-} ]]; then
-        command ssh "$@"
+        _dotfiles_ssh_run "$@"
         return
     fi
 
@@ -45,7 +53,7 @@ ssh() {
         case "$arg" in
             --) break ;;
             -V | -G | -O | -O*)
-                command ssh "$@"
+                _dotfiles_ssh_run "$@"
                 return
                 ;;
         esac
@@ -66,7 +74,7 @@ ssh() {
     trap 'interrupted=1' INT TERM
 
     printf '\033]10;%s\033\134\033]11;%s\033\134\033]12;%s\033\134' "$fg" "$bg" "$cur"
-    command ssh "$@"
+    _dotfiles_ssh_run "$@"
     rc=$?
 
     _dotfiles_ssh_reset_colors

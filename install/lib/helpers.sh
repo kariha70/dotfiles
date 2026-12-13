@@ -85,6 +85,15 @@ is_omarchy() {
     is_linux && [ -r "${OMARCHY_PATH:-/usr/share/omarchy}/default/bash/rc" ]
 }
 
+# Stow and Omarchy both use the literal ~/.config tree.
+require_omarchy_config_home() {
+    local config="${XDG_CONFIG_HOME:-$HOME/.config}"
+    if [[ ${config%/} != "$HOME/.config" && ! $config -ef $HOME/.config ]]; then
+        echo "Omarchy requires XDG_CONFIG_HOME=$HOME/.config. No changes made." >&2
+        return 1
+    fi
+}
+
 # Normalize uname arch to stable tokens used by installers.
 get_arch() {
     local arch
@@ -198,8 +207,20 @@ pacman_install() {
     if [ "$#" -eq 0 ]; then
         return 0
     fi
-    if is_omarchy && command -v omarchy >/dev/null 2>&1; then
-        omarchy pkg add "$@"
+    if is_omarchy; then
+        if ! command -v omarchy >/dev/null 2>&1; then
+            echo "Omarchy CLI missing. Restore omarchy on PATH before installing packages." >&2
+            return 1
+        fi
+        if [[ $# == 1 && $1 == github-cli ]]; then
+            command -v omarchy-pkg-add-curated >/dev/null || {
+                echo "Missing omarchy-pkg-add-curated. Check the Omarchy installation or set SKIP_GH=1." >&2
+                return 1
+            }
+            omarchy-pkg-add-curated github-cli
+        else
+            omarchy pkg add "$@"
+        fi
         return
     fi
     pacman_update_once
