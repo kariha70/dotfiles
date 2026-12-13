@@ -39,17 +39,18 @@ fi
 if is_true "${SKIP_GIT_CREDENTIALS:-0}"; then
     echo "Skipping GitHub credential helper (via SKIP_GIT_CREDENTIALS)."
 elif command -v gh >/dev/null 2>&1; then
-    if git config --file "$GIT_LOCAL" --get-all 'credential.https://github.com.helper' 2>/dev/null | grep -q 'gh auth git-credential'; then
+    if grep -q 'gh auth git-credential' < <(git config --file "$GIT_LOCAL" --get-all 'credential.https://github.com.helper' 2>/dev/null); then
         echo "GitHub credential helper already configured in $GIT_LOCAL."
-    elif git config --global --includes --get-all 'credential.https://github.com.helper' 2>/dev/null | grep -q 'gh auth git-credential'; then
+        GIT_CONFIG_GLOBAL="$GIT_LOCAL" gh auth setup-git >/dev/null 2>&1 || true
+    elif grep -q 'gh auth git-credential' < <(git config --global --includes --get-all 'credential.https://github.com.helper' 2>/dev/null); then
         # Omarchy's ~/.config/git/config sets this up already (via `gh auth setup-git`).
         echo "GitHub credential helper already configured globally; leaving it as is."
     else
         echo "Configuring the GitHub CLI as Git credential helper..."
         set_local_git 'credential.https://github.com.helper' '!gh auth git-credential'
         set_local_git 'credential.https://gist.github.com.helper' '!gh auth git-credential'
+        GIT_CONFIG_GLOBAL="$GIT_LOCAL" gh auth setup-git >/dev/null 2>&1 || true
     fi
-    GIT_CONFIG_GLOBAL="$GIT_LOCAL" gh auth setup-git >/dev/null 2>&1 || true
 else
     echo "GitHub CLI (gh) not found; skipping GitHub credential helper config."
 fi

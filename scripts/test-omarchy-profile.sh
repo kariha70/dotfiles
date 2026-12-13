@@ -23,8 +23,13 @@ fail() {
     exit 1
 }
 
-# Fake Omarchy: a default bash rc, its ~/.bashrc, git config, nvim, and tmux.
-mkdir -p "$FAKE_OMARCHY/default/bash" "$TEST_HOME/.config/git" "$TEST_HOME/.config/nvim" "$TEST_HOME/.config/tmux"
+if ! command -v stow >/dev/null 2>&1; then
+    fail "GNU Stow is required to run this test (install with 'omarchy pkg add stow' or your package manager)."
+fi
+
+# Fake Omarchy: a default bash rc, its ~/.bashrc, git config (including gh
+# credentials), nvim, and tmux.
+mkdir -p "$FAKE_OMARCHY/default/bash" "$TEST_HOME/.config/git" "$TEST_HOME/.config/nvim" "$TEST_HOME/.config/tmux" "$TEST_HOME/.cargo/bin" "$TEST_ROOT/bin"
 cat >"$FAKE_OMARCHY/default/bash/rc" <<'EOF'
 alias g='git'
 ga() { echo "omarchy worktree"; }
@@ -34,21 +39,36 @@ cat >"$TEST_HOME/.bashrc" <<'EOF'
 source "$OMARCHY_PATH/default/bash/rc"
 # Add your own exports, aliases, and functions here.
 EOF
-printf '[init]\n\tdefaultBranch = master\n[pull]\n\trebase = true\n' >"$TEST_HOME/.config/git/config"
+cat >"$TEST_HOME/.config/git/config" <<'EOF'
+[init]
+	defaultBranch = master
+[pull]
+	rebase = true
+[credential "https://github.com"]
+	helper = !/usr/bin/gh auth git-credential
+EOF
 echo "-- omarchy nvim" >"$TEST_HOME/.config/nvim/init.lua"
 echo "# omarchy tmux" >"$TEST_HOME/.config/tmux/tmux.conf"
 cp "$TEST_HOME/.bashrc" "$TEST_ROOT/bashrc.orig"
 
-cp -a "$SOURCE_ROOT" "$TEST_ROOT/dotfiles"
+# Stub gh: install/git-config.sh must leave Omarchy's global gh helper alone
+# and must not invoke `gh auth setup-git` against ~/.gitconfig.local.
+cat >"$TEST_ROOT/bin/gh" <<EOF
+#!/bin/bash
+echo "gh \$*" >>"$TEST_ROOT/gh.calls"
+exit 0
+EOF
+chmod +x "$TEST_ROOT/bin/gh"
 
 run_bootstrap() {
     HOME="$TEST_HOME" \
     XDG_CONFIG_HOME="$TEST_HOME/.config" \
     OMARCHY_PATH="$FAKE_OMARCHY" \
+    PATH="$TEST_ROOT/bin:$PATH" \
     DOTFILES_PROFILE=omarchy \
     ONLY_STOW=1 \
-    SKIP_GIT_CONFIG=1 \
-    bash "$TEST_ROOT/dotfiles/bootstrap.sh" >"$TEST_ROOT/bootstrap.log" 2>&1 \
+    SKIP_GIT_SIGNING=1 \
+    bash "$SOURCE_ROOT/bootstrap.sh" >"$TEST_ROOT/bootstrap.log" 2>&1 \
         || { cat "$TEST_ROOT/bootstrap.log"; fail "bootstrap exited with an error"; }
 }
 
@@ -70,15 +90,20 @@ for file in .zshrc .zlogin .tmux.conf .gitconfig .bash_aliases .vimrc; do
     [ ! -e "$TEST_HOME/$file" ] && [ ! -L "$TEST_HOME/$file" ] || fail "HOME/$file should not exist in the omarchy profile"
 done
 
-# Overlays are stowed and hooked in exactly once.
-[ -f "$TEST_HOME/.config/shell/personal.sh" ] || fail "personal.sh not stowed"
-[ -f "$TEST_HOME/.config/git/dotfiles.gitconfig" ] || fail "dotfiles.gitconfig not stowed"
-[ -f "$TEST_HOME/.config/starship/dotfiles.toml" ] || fail "starship prompt config not stowed"
+# Overlays are stowed into real ~/.config subdirectories (never folded into the
+# repository) and hooked in exactly once.
+for dir in .config/git .config/shell .config/starship; do
+    [ -d "$TEST_HOME/$dir" ] && [ ! -L "$TEST_HOME/$dir" ] || fail "HOME/$dir was folded into a symlink"
+done
+[ -L "$TEST_HOME/.config/shell/personal.sh" ] && [ -f "$TEST_HOME/.config/shell/personal.sh" ] || fail "personal.sh not stowed"
+[ -L "$TEST_HOME/.config/git/dotfiles.gitconfig" ] && [ -f "$TEST_HOME/.config/git/dotfiles.gitconfig" ] || fail "dotfiles.gitconfig not stowed"
+[ -L "$TEST_HOME/.config/starship/dotfiles.toml" ] && [ -f "$TEST_HOME/.config/starship/dotfiles.toml" ] || fail "starship prompt config not stowed"
 [ ! -e "$TEST_HOME/.config/starship.toml" ] || fail "Omarchy's ~/.config/starship.toml was replaced"
 grep -q node_modules "$TEST_HOME/.config/git/ignore" || fail "HOME/.config/git/ignore does not resolve to the global ignore list"
 [ -f "$TEST_HOME/export_ssh.sh" ] || fail "export_ssh.sh not stowed"
 [ "$(grep -c '>>> dotfiles personal layer >>>' "$TEST_HOME/.bashrc")" = 1 ] || fail "personal layer hook missing from ~/.bashrc"
 [ "$(grep -c 'path = dotfiles.gitconfig' "$TEST_HOME/.config/git/config")" = 1 ] || fail "git include missing"
+[ ! -e "$TEST_ROOT/gh.calls" ] || fail "install/git-config.sh called gh auth setup-git despite Omarchy's global gh helper"
 
 # Git resolves the overlay on top of Omarchy's values.
 git_get() {
@@ -87,6 +112,7 @@ git_get() {
 [ "$(git_get init.defaultBranch)" = main ] || fail "overlay does not override init.defaultBranch"
 [ "$(git_get pull.rebase)" = true ] || fail "Omarchy's pull.rebase was lost"
 [ "$(git_get core.pager)" = delta ] || fail "delta pager not configured"
+[ "$(git_get merge.conflictstyle)" = zdiff3 ] || fail "merge.conflictstyle not zdiff3"
 [ -n "$(git_get user.email)" ] || fail "identity not included from dotfiles.gitconfig"
 [ -z "$(git_get core.editor || true)" ] || fail "default-profile git settings leaked into the overlay"
 
@@ -95,24 +121,200 @@ before="$(snapshot)"
 run_bootstrap
 after="$(snapshot)"
 [ "$before" = "$after" ] || { diff <(echo "$before") <(echo "$after") || true; fail "second run changed HOME"; }
-if find "$TEST_HOME" -name '*.backup.*' | grep -q .; then
+if grep -q . < <(find "$TEST_HOME" -name '*.backup.*'); then
     fail "second run created backups"
 fi
 
 # Interactive bash loads Omarchy's rc, then the personal layer, without errors,
-# and keeps Omarchy's names.
+# keeps Omarchy's names, adds ~/.cargo/bin to PATH, and honors DOTFILES_STARSHIP=0.
+# shellcheck disable=SC2016 # expanded by the test shell
 output="$(HOME="$TEST_HOME" XDG_CONFIG_HOME="$TEST_HOME/.config" OMARCHY_PATH="$FAKE_OMARCHY" DOTFILES_BLESH=0 \
-    bash -i -c 'alias g gs ll; type -t y extract web_search; ga; echo "starship=$STARSHIP_CONFIG"' 2>"$TEST_ROOT/stderr" </dev/null)"
+    bash -i -c 'alias g gs ll; type -t y extract web_search; ga; echo "starship=$STARSHIP_CONFIG"; case ":$PATH:" in *":$HOME/.cargo/bin:"*) echo cargo-path-ok ;; esac' 2>"$TEST_ROOT/stderr" </dev/null)"
 grep -v -e 'cannot set terminal process group' -e 'no job control' -e "stty: 'standard input'" "$TEST_ROOT/stderr" | grep . && fail "interactive bash printed errors"
-for expected in "alias g='git'" "alias gs='git status'" "alias ll=" "omarchy worktree" "starship=$TEST_HOME/.config/starship/dotfiles.toml"; do
+for expected in "alias g='git'" "alias gs='git status'" "alias ll=" "omarchy worktree" "starship=$TEST_HOME/.config/starship/dotfiles.toml" "cargo-path-ok"; do
     grep -Fq "$expected" <<<"$output" || fail "interactive bash output lacks: $expected"
 done
 [ "$(grep -c '^function$' <<<"$output")" = 3 ] || fail "personal functions not defined"
 
+# Nested shell with DOTFILES_STARSHIP=0 reverts STARSHIP_CONFIG back to Omarchy's default.
+# shellcheck disable=SC2016 # expanded by the test shell
+nested_starship="$(HOME="$TEST_HOME" XDG_CONFIG_HOME="$TEST_HOME/.config" OMARCHY_PATH="$FAKE_OMARCHY" DOTFILES_BLESH=0 \
+    STARSHIP_CONFIG="$TEST_HOME/.config/starship/dotfiles.toml" DOTFILES_STARSHIP=0 \
+    bash -i -c 'echo "starship=${STARSHIP_CONFIG:-<unset>}"' 2>/dev/null </dev/null)"
+grep -Fqx "starship=<unset>" <<<"$nested_starship" || fail "DOTFILES_STARSHIP=0 did not unset inherited STARSHIP_CONFIG"
+
+# pacman_install delegates to `omarchy pkg add` on Omarchy without running pacman -Syu.
+cat >"$TEST_ROOT/bin/omarchy" <<EOF
+#!/bin/bash
+echo "omarchy \$*" >>"$TEST_ROOT/omarchy.calls"
+EOF
+chmod +x "$TEST_ROOT/bin/omarchy"
+PATH="$TEST_ROOT/bin:$PATH" OMARCHY_PATH="$FAKE_OMARCHY" DOTFILES_PROFILE=omarchy \
+    bash -c 'source "$1"; pacman_install rustup azure-cli' _ "$SOURCE_ROOT/install/lib/helpers.sh"
+grep -Fqx "omarchy pkg add rustup azure-cli" "$TEST_ROOT/omarchy.calls" || fail "pacman_install did not delegate to omarchy pkg add"
+
+# Empty npm-globals list skips mise install and removes any stale conf.d file.
+cat >"$TEST_ROOT/bin/mise" <<EOF
+#!/bin/bash
+echo "mise \$*" >>"$TEST_ROOT/mise.calls"
+exit 1
+EOF
+chmod +x "$TEST_ROOT/bin/mise"
+mkdir -p "$TEST_HOME/.config/mise/conf.d"
+echo "[tools]" >"$TEST_HOME/.config/mise/conf.d/npm-globals.toml"
+HOME="$TEST_HOME" PATH="$TEST_ROOT/bin:$PATH" \
+    bash -c 'source "$1"; mise_install_npm_tools npm-globals' _ "$SOURCE_ROOT/install/lib/helpers.sh" <<'EOF'
+# comment only
+EOF
+[ ! -e "$TEST_HOME/.config/mise/conf.d/npm-globals.toml" ] || fail "empty mise_install_npm_tools did not clean up stale conf.d file"
+[ ! -e "$TEST_ROOT/mise.calls" ] || fail "empty mise_install_npm_tools invoked mise"
+
+# Live folded directory symlinks (from older bootstraps) unfold cleanly without
+# moving files out of the repository.
+UNFOLD_HOME="$TEST_ROOT/unfold-home"
+mkdir -p "$UNFOLD_HOME/.config"
+ln -s "$SOURCE_ROOT/omarchy/.config/shell" "$UNFOLD_HOME/.config/shell"
+ln -s "$SOURCE_ROOT/omarchy/.config/starship" "$UNFOLD_HOME/.config/starship"
+HOME="$UNFOLD_HOME" XDG_CONFIG_HOME="$UNFOLD_HOME/.config" DOTFILES_PROFILE=omarchy \
+    ONLY_STOW=1 SKIP_GIT_CONFIG=1 SKIP_OMARCHY_CONFIG=1 \
+    bash "$SOURCE_ROOT/bootstrap.sh" >"$TEST_ROOT/unfold.log" 2>&1 \
+    || { cat "$TEST_ROOT/unfold.log"; fail "unfold bootstrap failed"; }
+for dir in .config/shell .config/starship; do
+    [ -d "$UNFOLD_HOME/$dir" ] && [ ! -L "$UNFOLD_HOME/$dir" ] || fail "live folded symlink $dir was not unfolded"
+done
+[ -f "$SOURCE_ROOT/omarchy/.config/shell/personal.sh" ] || fail "unfolding touched personal.sh in the repo"
+[ -f "$SOURCE_ROOT/omarchy/.config/starship/dotfiles.toml" ] || fail "unfolding touched dotfiles.toml in the repo"
+
+# Lazy bash-completion caches by exact binary mtime: 0 tool forks on cache hit,
+# and refreshes automatically when the binary timestamp changes in either
+# direction (including an upgraded package with an older build timestamp).
+LAZY_BIN="$TEST_ROOT/lazy-bin"
+mkdir -p "$LAZY_BIN"
+cat >"$LAZY_BIN/fakekubectl" <<EOF
+#!/bin/bash
+echo "run" >>"$TEST_ROOT/fakekubectl.runs"
+echo "# fakekubectl completion"
+EOF
+chmod +x "$LAZY_BIN/fakekubectl"
+touch -d "2026-01-10 00:00:00 UTC" "$LAZY_BIN/fakekubectl"
+XDG_DATA_HOME="$TEST_ROOT/xdg-data" PATH="$LAZY_BIN:$PATH" \
+    bash -c '
+        source "$1"
+        _completion_loader() { :; }
+        _dotfiles_lazy_bash_completion fakekubectl fakekubectl completion bash
+        _dotfiles_lazy_bash_completion fakekubectl fakekubectl completion bash
+    ' _ "$SOURCE_ROOT/bash/.config/shell/functions.sh"
+[ "$(wc -l <"$TEST_ROOT/fakekubectl.runs")" -eq 1 ] || fail "lazy completion did not hit cache on second call"
+[ -s "$TEST_ROOT/xdg-data/bash-completion/completions/fakekubectl" ] || fail "lazy completion file missing"
+touch -d "2026-01-20 00:00:00 UTC" "$LAZY_BIN/fakekubectl"
+XDG_DATA_HOME="$TEST_ROOT/xdg-data" PATH="$LAZY_BIN:$PATH" \
+    bash -c '
+        source "$1"
+        _completion_loader() { :; }
+        _dotfiles_lazy_bash_completion fakekubectl fakekubectl completion bash
+    ' _ "$SOURCE_ROOT/bash/.config/shell/functions.sh"
+[ "$(wc -l <"$TEST_ROOT/fakekubectl.runs")" -eq 2 ] || fail "lazy completion did not refresh after newer binary mtime"
+touch -d "2026-01-15 00:00:00 UTC" "$LAZY_BIN/fakekubectl"
+XDG_DATA_HOME="$TEST_ROOT/xdg-data" PATH="$LAZY_BIN:$PATH" \
+    bash -c '
+        source "$1"
+        _completion_loader() { :; }
+        _dotfiles_lazy_bash_completion fakekubectl fakekubectl completion bash
+    ' _ "$SOURCE_ROOT/bash/.config/shell/functions.sh"
+[ "$(wc -l <"$TEST_ROOT/fakekubectl.runs")" -eq 3 ] || fail "lazy completion did not refresh after older binary mtime"
+
+# Atuin init cache is bypassed when ATUIN_NOBIND is set, without poisoning the
+# cached init used by normal shells.
+ATUIN_BIN="$TEST_ROOT/atuin-bin"
+mkdir -p "$ATUIN_BIN"
+cat >"$ATUIN_BIN/atuin" <<'EOF'
+#!/bin/bash
+if [[ -n ${ATUIN_NOBIND+x} ]]; then
+    echo 'ATUIN_TEST_MODE=nobind'
+else
+    echo 'ATUIN_TEST_MODE=bound'
+fi
+EOF
+chmod +x "$ATUIN_BIN/atuin"
+# shellcheck disable=SC2016 # expanded by the test shell
+atuin_bound="$(HOME="$TEST_HOME" XDG_CONFIG_HOME="$TEST_HOME/.config" XDG_CACHE_HOME="$TEST_ROOT/atuin-cache" \
+    OMARCHY_PATH="$FAKE_OMARCHY" DOTFILES_BLESH=0 bash_preexec_imported=1 PATH="$ATUIN_BIN:$PATH" \
+    bash -i -c 'echo "mode=${ATUIN_TEST_MODE:-unset}"' 2>/dev/null </dev/null)"
+grep -Fqx "mode=bound" <<<"$atuin_bound" || fail "atuin cached init did not run in normal mode"
+# shellcheck disable=SC2016 # expanded by the test shell
+atuin_nobind="$(HOME="$TEST_HOME" XDG_CONFIG_HOME="$TEST_HOME/.config" XDG_CACHE_HOME="$TEST_ROOT/atuin-cache" \
+    OMARCHY_PATH="$FAKE_OMARCHY" DOTFILES_BLESH=0 bash_preexec_imported=1 ATUIN_NOBIND=1 PATH="$ATUIN_BIN:$PATH" \
+    bash -i -c 'echo "mode=${ATUIN_TEST_MODE:-unset}"' 2>/dev/null </dev/null)"
+grep -Fqx "mode=nobind" <<<"$atuin_nobind" || fail "ATUIN_NOBIND=1 reused cached bound atuin init"
+# shellcheck disable=SC2016 # expanded by the test shell
+atuin_bound_again="$(HOME="$TEST_HOME" XDG_CONFIG_HOME="$TEST_HOME/.config" XDG_CACHE_HOME="$TEST_ROOT/atuin-cache" \
+    OMARCHY_PATH="$FAKE_OMARCHY" DOTFILES_BLESH=0 bash_preexec_imported=1 PATH="$ATUIN_BIN:$PATH" \
+    bash -i -c 'echo "mode=${ATUIN_TEST_MODE:-unset}"' 2>/dev/null </dev/null)"
+grep -Fqx "mode=bound" <<<"$atuin_bound_again" || fail "ATUIN_NOBIND=1 poisoned cached atuin init"
+
+# End-to-end install/omarchy.sh check with stubbed pacman, omarchy, and mise.
+STUB_BIN="$TEST_ROOT/installer-bin"
+mkdir -p "$STUB_BIN"
+cat >"$STUB_BIN/pacman" <<'EOF'
+#!/bin/bash
+case "$1" in
+    -Qq)
+        printf '%s\n' stow shellcheck git-delta direnv atuin bash-preexec just hyperfine glow yazi superfile dust procs gping httpie miller xh age duf wakeonlan kubectl helm herdr pi-coding-agent tldr blesh
+        ;;
+    -Si)
+        shift; [ "${1:-}" = "--" ] && shift
+        case "$1" in
+            bottom)
+                printf 'Repository      : extra\nName            : bottom\nConflicts With  : None\n'
+                ;;
+            conflictpkg)
+                printf 'Repository      : omarchy\nName            : conflictpkg\nConflicts With  : other\n                  tldr>=1.0\nReplaces        : None\n\nRepository      : extra\nName            : conflictpkg\nConflicts With  : None\n'
+                ;;
+            *) exit 1 ;;
+        esac
+        ;;
+    *) exit 1 ;;
+esac
+EOF
+cat >"$STUB_BIN/mise" <<'EOF'
+#!/bin/bash
+if [ "$1" = "ls" ]; then
+    for arg in "$@"; do
+        [ "$arg" = "go" ] && { echo "go 1.24.0"; exit 0; }
+    done
+    exit 0
+fi
+exit 1
+EOF
+cat >"$STUB_BIN/omarchy" <<EOF
+#!/bin/bash
+echo "omarchy \$*" >>"$TEST_ROOT/installer.calls"
+if [ "\$1 \$2 \$3 \$4" = "install ai cli --check" ]; then
+    [ "\$5" = "claude" ] && exit 0
+    exit 1
+fi
+exit 0
+EOF
+chmod +x "$STUB_BIN/pacman" "$STUB_BIN/mise" "$STUB_BIN/omarchy"
+HOME="$TEST_HOME" OMARCHY_PATH="$FAKE_OMARCHY" DOTFILES_PROFILE=omarchy \
+    EXTRA_TOOLS="conflictpkg" OMARCHY_BLESH=1 PATH="$STUB_BIN:$PATH" \
+    bash "$SOURCE_ROOT/install/omarchy.sh" >"$TEST_ROOT/installer.log" 2>&1 \
+    || { cat "$TEST_ROOT/installer.log"; fail "install/omarchy.sh stub run failed"; }
+grep -Fqx "omarchy pkg add bottom" "$TEST_ROOT/installer.calls" || fail "install/omarchy.sh did not install bottom via omarchy pkg add"
+grep -Fq "Skipping conflictpkg (conflicts with installed tldr)." "$TEST_ROOT/installer.log" || fail "install/omarchy.sh did not detect wrapped conflict"
+grep -Fqx "omarchy install dev-env bun" "$TEST_ROOT/installer.calls" || fail "install/omarchy.sh did not install missing bun dev-env"
+grep -Fqx "omarchy install dev-env go" "$TEST_ROOT/installer.calls" && fail "install/omarchy.sh reinstalled existing go dev-env"
+grep -Fqx "omarchy install ai cli codex" "$TEST_ROOT/installer.calls" || fail "install/omarchy.sh did not install codex"
+grep -Fqx "omarchy install ai cli copilot" "$TEST_ROOT/installer.calls" || fail "install/omarchy.sh did not install copilot"
+grep -Fqx "omarchy install ai cli claude" "$TEST_ROOT/installer.calls" && fail "install/omarchy.sh reinstalled existing claude"
+grep -Fqx "omarchy pkg aur accessible" "$TEST_ROOT/installer.calls" || fail "install/omarchy.sh did not check AUR accessibility"
+grep -Fqx "omarchy pkg drop blesh" "$TEST_ROOT/installer.calls" || fail "install/omarchy.sh did not drop blesh via omarchy pkg drop"
+grep -Fqx "omarchy pkg aur add blesh-git" "$TEST_ROOT/installer.calls" || fail "install/omarchy.sh did not install blesh-git"
+
 # The prompt config parses cleanly (when starship is available).
 if command -v starship >/dev/null 2>&1; then
-    STARSHIP_CONFIG="$TEST_HOME/.config/starship/dotfiles.toml" starship prompt >/dev/null 2>"$TEST_ROOT/starship.err"
-    STARSHIP_CONFIG="$TEST_HOME/.config/starship/dotfiles.toml" starship prompt --right >/dev/null 2>>"$TEST_ROOT/starship.err"
+    XDG_CACHE_HOME="$TEST_ROOT/cache" STARSHIP_CONFIG="$TEST_HOME/.config/starship/dotfiles.toml" starship prompt >/dev/null 2>"$TEST_ROOT/starship.err"
+    XDG_CACHE_HOME="$TEST_ROOT/cache" STARSHIP_CONFIG="$TEST_HOME/.config/starship/dotfiles.toml" starship prompt --right >/dev/null 2>>"$TEST_ROOT/starship.err"
     grep . "$TEST_ROOT/starship.err" && fail "starship reported problems with dotfiles.toml"
 fi
 

@@ -18,20 +18,20 @@ Every direct-download installer detects the CPU architecture at runtime and fetc
 
 ## Omarchy
 
-[Omarchy](https://omarchy.org/) is detected automatically (`/usr/share/omarchy`) and gets its own **Omarchy profile**. Omarchy already ships an opinionated, themed setup: bash with starship, mise, zoxide, fzf, eza, Neovim (LazyVim), tmux, a Nerd Font, gh, Node.js, uv, herdr, and the AI coding CLIs. The profile keeps all of that and only layers personal settings on top, so `omarchy theme set`, `omarchy refresh`, and `omarchy update` keep working.
+[Omarchy](https://omarchy.org/) is detected automatically (`/usr/share/omarchy`) and gets its own **Omarchy profile**. Omarchy already ships an opinionated, themed setup: bash with starship, mise, zoxide, fzf, eza, Neovim (LazyVim), tmux, a Nerd Font, gh, Node.js, uv, and herdr/pi. The profile keeps all of that and only layers personal settings on top, so `omarchy theme set`, `omarchy refresh`, and `omarchy update` keep working.
 
 **What runs**
 
 | Step | What it does |
 |------|--------------|
-| `install/omarchy.sh` | Extra CLIs with `omarchy pkg add` (stow, delta, direnv, atuin, bash-preexec, just, yazi, kubectl, helm, …), Go and Bun with `omarchy install dev-env`, and `install/npm-globals.txt` |
-| `install/rust.sh` | rustup from pacman (Omarchy's own dev-env pipes an unverified script) |
-| `install/azure-cli.sh` | Azure CLI from pacman |
+| `install/omarchy.sh` | Extra CLIs with `omarchy pkg add` (stow, delta, direnv, atuin, bash-preexec, just, yazi, bottom, kubectl, helm, …), Go and Bun with `omarchy install dev-env`, AI CLIs (`claude`, `codex`, `copilot`) with `omarchy install ai cli`, and `install/npm-globals.txt` |
+| `install/rust.sh` | rustup via `omarchy pkg add` (Omarchy's own dev-env pipes an unverified script) |
+| `install/azure-cli.sh` | Azure CLI via `omarchy pkg add` |
 | stow `omarchy/` | `~/.config/shell/personal.sh`, `~/.config/git/dotfiles.gitconfig`, `~/.config/starship/dotfiles.toml`, `~/.config/git/ignore`, the SSH export/import helpers |
 | `install/git-config.sh` | 1Password SSH signing in `~/.gitconfig.local` (keeps Omarchy's gh credential helper) |
 | `install/omarchy-config.sh` | Sources `personal.sh` at the end of Omarchy's `~/.bashrc` and includes `dotfiles.gitconfig` from `~/.config/git/config` (once each) |
 
-**What is skipped**: Oh My Zsh, Powerlevel10k, MesloLGS font, the zsh login shell, the `bash`/`zsh`/`git`/`tmux`/`nvim`/`vim` stow packages, pinned tmux/Neovim/eza/release-tool installs, gh, uv, the AI CLI installer, the pinned Node.js/Go runtimes, and the SSH server (run `bash install/ssh.sh` if you want one).
+**What is skipped**: Oh My Zsh, Powerlevel10k, MesloLGS font, the zsh login shell, the `bash`/`zsh`/`git`/`tmux`/`nvim`/`vim` stow packages, pinned tmux/Neovim/eza/release-tool installs, gh, uv, the npm-based `install/ai-tools.sh` installer, the pinned Node.js/Go runtimes, and the SSH server (run `bash install/ssh.sh` if you want one).
 
 **Bash instead of zsh**: everything the zsh setup provides is available in bash:
 

@@ -19,9 +19,9 @@ if command -v systemctl &> /dev/null; then
     echo "Enabling and starting SSH service..."
     # On Ubuntu/Debian the service is often named 'ssh', but sometimes 'sshd'.
     # We try 'ssh' first which is standard for the openssh-server package on Debian/Ubuntu.
-    if systemctl list-unit-files | grep -q "^ssh.service"; then
+    if grep -q "^ssh.service" < <(systemctl list-unit-files); then
         SERVICE_NAME="ssh"
-    elif systemctl list-unit-files | grep -q "^sshd.service"; then
+    elif grep -q "^sshd.service" < <(systemctl list-unit-files); then
         SERVICE_NAME="sshd"
     else
         echo "Could not detect ssh or sshd service. Skipping service start."

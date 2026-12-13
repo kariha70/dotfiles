@@ -91,10 +91,10 @@ Bootstrap uses `apt` on Ubuntu and `pacman` on Arch Linux. Arch-native packages 
 <details>
 <summary><strong>🅾️ Omarchy</strong></summary>
 
-Auto-detected. [Omarchy](https://omarchy.org/) already ships bash + starship, mise, zoxide, fzf, eza, LazyVim, tmux, fonts, gh, Node.js, and the AI CLIs, wired into its themes, so the **Omarchy profile** keeps them and only adds a personal layer:
+Auto-detected. [Omarchy](https://omarchy.org/) already ships bash + starship, mise, zoxide, fzf, eza, LazyVim, tmux, fonts, gh, Node.js, uv, and herdr/pi wired into its themes, so the **Omarchy profile** keeps them and only adds a personal layer:
 
 - Keeps **bash** and Omarchy's own `~/.bashrc`, `~/.config/git/config`, Neovim, and tmux configs
-- Installs extras with `omarchy pkg add` and Go/Bun with `omarchy install dev-env`
+- Installs extras with `omarchy pkg add`, Go/Bun with `omarchy install dev-env`, and on-demand AI CLIs (`claude`, `codex`, `copilot`) with `omarchy install ai cli`
 - Stows only the `omarchy/` overlay package (`~/.config/shell/personal.sh`, `~/.config/git/dotfiles.gitconfig`, `~/.config/starship/dotfiles.toml`) and includes it from Omarchy's files
 - Ports the zsh extras to bash (atuin, extract, web search, git aliases); `OMARCHY_BLESH=1` adds ble.sh autosuggestions and syntax highlighting
 - Skips Oh My Zsh, Powerlevel10k, fonts, the zsh login shell, and the SSH server
@@ -161,6 +161,8 @@ Parallel bootstrap flow using `winget` and PowerShell modules:
 | `DOTFILES_PROFILE=default\|omarchy` | Force the full profile or the Omarchy profile (auto-detected by default) |
 | `OMARCHY_BLESH=1` | Omarchy: install ble.sh 0.4 (`blesh-git`) from the AUR (bash autosuggestions + syntax highlighting) |
 | `OMARCHY_DEV_ENVS="go bun"` | Omarchy: runtimes installed with `omarchy install dev-env` (`""` for none) |
+| `OMARCHY_AI_CLIS="claude codex copilot"` | Omarchy: AI coding CLIs installed with `omarchy install ai cli` (`""` for none) |
+| `AUTO_INSTALL_STOW=0` | Disable automatic `stow` installation when `stow` is missing during stow step |
 
 <details>
 <summary><strong>All SKIP flags</strong></summary>

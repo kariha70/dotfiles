@@ -22,6 +22,10 @@ fail() {
     exit 1
 }
 
+if ! command -v stow >/dev/null 2>&1; then
+    fail "GNU Stow is required to run this test (install with 'omarchy pkg add stow' or your package manager)."
+fi
+
 # A distribution's own ~/.bashrc, which the stowed one replaces.
 mkdir -p "$TEST_HOME/.local/bin"
 echo "# distro bashrc" >"$TEST_HOME/.bashrc"

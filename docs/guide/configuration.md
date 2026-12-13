@@ -18,6 +18,8 @@ Customize the bootstrap behavior with environment variables, skip flags, and loc
 | `DOTFILES_PROFILE=default\|omarchy` | Force the full profile or the [Omarchy profile](./platforms.md#omarchy) (auto-detected by default) |
 | `OMARCHY_BLESH=1` | Omarchy: install ble.sh 0.4 (`blesh-git`) from the AUR for bash autosuggestions and syntax highlighting |
 | `OMARCHY_DEV_ENVS="go bun"` | Omarchy: runtimes installed with `omarchy install dev-env` (`""` for none) |
+| `OMARCHY_AI_CLIS="claude codex copilot"` | Omarchy: AI coding CLIs installed with `omarchy install ai cli` (`""` for none) |
+| `AUTO_INSTALL_STOW=0` | Disable automatic `stow` installation when `stow` is missing during the stow step |
 
 ::: tip Stow-only mode
 Run `ONLY_STOW=1 ./bootstrap.sh` to re-link configs without re-running any installers. Useful after editing a dotfile.

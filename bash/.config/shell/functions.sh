@@ -7,19 +7,27 @@
 # belongs to one profile: no PATH changes, no tool hooks, and no names that
 # Omarchy defines (c, t, n, ff, ga, gd, ls, cd, ...).
 
-# Source a tool's generated completion script, cached for a day; generating it
-# costs startup time. Usage: _dotfiles_cached_completion <name> <command...>
+# Source a tool's generated init or completion script, cached until the binary's
+# timestamp changes in either direction (zero subprocesses on cache hit).
+# Usage: _dotfiles_cached_completion <name> <command...>
 _dotfiles_cached_completion() {
-    local name="$1" shell="bash" cache tmp
+    local name="$1" bin shell="bash" cache tmp
     shift
-    [[ -z ${ZSH_VERSION-} ]] || shell="zsh"
+    if [[ -n ${ZSH_VERSION-} ]]; then
+        shell="zsh"
+        bin="$(whence -p -- "$1" 2>/dev/null)" || return 0
+    else
+        bin="$(type -P -- "$1" 2>/dev/null)" || return 0
+    fi
     cache="${XDG_CACHE_HOME:-$HOME/.cache}/shell/$name.$shell"
-    if [[ ! -s $cache || -n $(find "$cache" -mmin +1440 2>/dev/null) ]]; then
+    if [[ ! -s $cache || $bin -nt $cache || $bin -ot $cache ]]; then
         mkdir -p "${cache%/*}"
-        # Write to a temporary file and rename it, so a shell starting at the
-        # same time never sources a half-written script.
+        # Write to a temporary file, stamp it with the binary's mtime, and
+        # rename atomically so concurrent shells never source a partial file
+        # and upgraded binaries with older build timestamps still invalidate.
         tmp="$cache.$$"
         if "$@" >"$tmp" 2>/dev/null && [[ -s $tmp ]]; then
+            touch -r "$bin" "$tmp" 2>/dev/null || true
             mv -f "$tmp" "$cache"
         else
             rm -f "$tmp"
@@ -28,6 +36,34 @@ _dotfiles_cached_completion() {
     fi
     # shellcheck source=/dev/null
     source "$cache"
+}
+
+# Register a bash completion for lazy on-demand loading via bash-completion 2.x
+# (refreshing whenever the binary's timestamp changes), falling back to eager
+# cached sourcing when bash-completion is not loaded.
+# Usage: _dotfiles_lazy_bash_completion <name> <command...>
+_dotfiles_lazy_bash_completion() {
+    local name="$1" bin dest tmp
+    shift
+    bin="$(type -P -- "$1" 2>/dev/null)" || return 0
+    if ! declare -F _completion_loader >/dev/null; then
+        _dotfiles_cached_completion "$name" "$@"
+        return
+    fi
+    if [[ -r /usr/share/bash-completion/completions/$name || -r /usr/share/bash-completion/completions/$name.bash ]]; then
+        return 0
+    fi
+    dest="${XDG_DATA_HOME:-$HOME/.local/share}/bash-completion/completions/$name"
+    if [[ ! -s $dest || $bin -nt $dest || $bin -ot $dest ]]; then
+        mkdir -p "${dest%/*}"
+        tmp="$dest.$$"
+        if "$@" >"$tmp" 2>/dev/null && [[ -s $tmp ]]; then
+            touch -r "$bin" "$tmp" 2>/dev/null || true
+            mv -f "$tmp" "$dest"
+        else
+            rm -f "$tmp"
+        fi
+    fi
 }
 
 # yazi: change to the directory yazi was in when it exits.
