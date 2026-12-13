@@ -50,7 +50,7 @@ fi
 # ~/.config/git/config. It is appended last, so its values win.
 mkdir -p "$(dirname "$GIT_CONFIG")"
 touch "$GIT_CONFIG"
-if git config --file "$GIT_CONFIG" --get-all include.path 2>/dev/null | grep -Fqx dotfiles.gitconfig; then
+if grep -Fqx dotfiles.gitconfig < <(git config --file "$GIT_CONFIG" --get-all include.path 2>/dev/null); then
     echo "Git overlay already included from $GIT_CONFIG."
 else
     echo "Including dotfiles.gitconfig from $GIT_CONFIG..."

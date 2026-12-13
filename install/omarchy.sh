@@ -91,7 +91,7 @@ fi
 # OMARCHY_DEV_ENVS="" skips this.
 read -r -a dev_envs <<<"${OMARCHY_DEV_ENVS-go bun}"
 for dev_env in "${dev_envs[@]}"; do
-    if (cd "$HOME" && mise ls --global --installed --no-header "$dev_env" 2>/dev/null | grep -q .); then
+    if grep -q . < <(cd "$HOME" && mise ls --global --installed --no-header "$dev_env" 2>/dev/null); then
         echo "$dev_env already installed in mise."
     elif command -v omarchy >/dev/null 2>&1; then
         omarchy install dev-env "$dev_env"

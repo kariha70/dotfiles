@@ -49,8 +49,8 @@ omarchy_declared() {
         base)
             return 0 ;;
         pkg:*)
-            sed -n '/^OMARCHY_PACKAGES=(/,/^)/p' "$omarchy_sh" \
-                | grep -Eq "(^|[[:space:](])${1#pkg:}([[:space:])]|$)" ;;
+            grep -Eq "(^|[[:space:](])${1#pkg:}([[:space:])]|$)" \
+                < <(sed -n '/^OMARCHY_PACKAGES=(/,/^)/p' "$omarchy_sh") ;;
         dev-env:*)
             grep -Eq "OMARCHY_DEV_ENVS-([^}]*[[:space:]])?${1#dev-env:}([[:space:]}]|$)" "$omarchy_sh" ;;
         ai-cli:*)
