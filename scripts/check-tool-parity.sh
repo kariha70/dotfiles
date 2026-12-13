@@ -40,21 +40,26 @@ linux_declared() {
 
 # Omarchy declarations:
 #   base            shipped in Omarchy's base image
+#   curated:<pkg>  installed via Omarchy’s curated helper
 #   pkg:<pkg>       package listed in OMARCHY_PACKAGES (install/omarchy.sh)
-#   dev-env:<name>  default runtime in OMARCHY_DEV_ENVS (install/omarchy.sh)
-#   ai-cli:<name>   default agent in OMARCHY_AI_CLIS (install/omarchy.sh)
+#   dev-env:<name>  default runtime in OMARCHY_DEV_ENVS (install/lib/omarchy.sh)
+#   ai-cli:<name>   default agent in OMARCHY_AI_CLIS (install/lib/omarchy.sh)
 omarchy_declared() {
     local omarchy_sh="$ROOT_DIR/install/omarchy.sh"
     case "$1" in
         base)
-            return 0 ;;
+            local manifest="${OMARCHY_PATH:-/usr/share/omarchy}/install/omarchy-base.packages" pkg="$2"
+            case "$pkg" in node) pkg=nodejs ;; rg) pkg=ripgrep ;; esac
+            [[ ! -r $manifest ]] || grep -Fxq -- "$pkg" "$manifest" ;;
+        curated:*)
+            contains "pacman_install ${1#curated:}" "$omarchy_sh" ;;
         pkg:*)
             grep -Eq "(^|[[:space:](])${1#pkg:}([[:space:])]|$)" \
-                < <(sed -n '/^OMARCHY_PACKAGES=(/,/^)/p' "$omarchy_sh") ;;
+                < <(sed -n '/^OMARCHY_PACKAGES=(/,/^read -r -a extra_tools/p' "$omarchy_sh") ;;
         dev-env:*)
-            grep -Eq "OMARCHY_DEV_ENVS-([^}]*[[:space:]])?${1#dev-env:}([[:space:]}]|$)" "$omarchy_sh" ;;
+            grep -Eq "OMARCHY_DEV_ENVS-([^}]*[[:space:]])?${1#dev-env:}([[:space:]}]|$)" "$ROOT_DIR/install/lib/omarchy.sh" ;;
         ai-cli:*)
-            grep -Eq "OMARCHY_AI_CLIS-([^}]*[[:space:]])?${1#ai-cli:}([[:space:]}]|$)" "$omarchy_sh" ;;
+            grep -Eq "OMARCHY_AI_CLIS-([^}]*[[:space:]])?${1#ai-cli:}([[:space:]}]|$)" "$ROOT_DIR/install/lib/omarchy.sh" ;;
         *)
             return 1 ;;
     esac
@@ -75,7 +80,7 @@ tool_declarations=(
     'fastfetch|release:fastfetch|brew "fastfetch"|Fastfetch-cli.Fastfetch|base'
     'fd|release:fd|brew "fd"|sharkdp.fd|base'
     'fzf|release:fzf|brew "fzf"|junegunn.fzf|base'
-    'gh|GH_APT_KEYRING_SHA256|brew "gh"|GitHub.cli|base'
+    'gh|GH_APT_KEYRING_SHA256|brew "gh"|GitHub.cli|curated:github-cli'
     'glow|release:glow|brew "glow"|charmbracelet.glow|pkg:glow'
     'go|go@|go@|GoLang.Go|dev-env:go'
     'node|node@|node@|CoreyButler.NVMforWindows|base'
@@ -109,7 +114,7 @@ for declaration in "${tool_declarations[@]}"; do
     linux_declared "$linux_token" || fail "$command is missing from Linux packages"
     contains "$macos_token" "${MACOS_FILES[@]}" || fail "$command is missing from macOS packages"
     contains "$windows_token" "${WINDOWS_FILES[@]}" || fail "$command is missing from Windows packages"
-    omarchy_declared "$omarchy_token" || fail "$command is missing from Omarchy packages"
+    omarchy_declared "$omarchy_token" "$command" || fail "$command is missing from Omarchy packages"
 done
 
 echo "Cross-platform CLI declarations are synchronized."
