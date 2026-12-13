@@ -29,11 +29,12 @@ $git_branch\
 $git_commit\
 $git_state\
 $git_status\
+$kubernetes\
+$jobs\
 $character"""
 
 right_format = """
 $cmd_duration\
-$jobs\
 $status\
 $direnv\
 $nix_shell\
@@ -49,7 +50,6 @@ $ruby\
 $lua\
 $terraform\
 $docker_context\
-$kubernetes\
 $time"""
 
 # --- Left --------------------------------------------------------------------
