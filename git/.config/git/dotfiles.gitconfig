@@ -33,7 +33,7 @@
 	line-numbers = true
 
 [merge]
-	conflictstyle = diff3
+	conflictstyle = zdiff3
 
 # Machine-specific settings (SSH signing, credential helpers) from
 # install/git-config.{sh,ps1}, followed by optional multi-account includeIf

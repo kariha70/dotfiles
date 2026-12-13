@@ -39,13 +39,14 @@ INSTALL_STEPS=(
 )
 
 # Omarchy (omarchy.org) already ships bash with starship, mise, zoxide, fzf,
-# eza, Neovim (LazyVim), tmux, fonts, gh, Node.js, uv, herdr, and the AI coding
-# CLIs, all wired into its theme system. On Omarchy only the extras run, and
-# configs are layered on top of Omarchy's own files instead of replacing them.
+# eza, Neovim (LazyVim), tmux, fonts, gh, Node.js, uv, and herdr/pi, all wired
+# into its theme system. On Omarchy only the extras run (including on-demand AI
+# CLIs via `omarchy install ai cli`), and configs are layered on top of
+# Omarchy's own files instead of replacing them.
 # DOTFILES_PROFILE=default forces the full profile; =omarchy forces this one.
 OMARCHY_INSTALL_STEPS=(
-    OMARCHY:omarchy               # extra CLIs, Go/Bun, npm globals, opt-in ble.sh
-    RUST:rust                     # rustup from pacman (verified, unlike curl | sh)
+    OMARCHY:omarchy               # extra CLIs, Go/Bun, AI CLIs, npm globals, opt-in ble.sh
+    RUST:rust                     # rustup via omarchy pkg add (verified, unlike curl | sh)
     AZURE_CLI:azure-cli
 )
 
@@ -72,9 +73,16 @@ CONFLICT_FILES=(
     export_ssh.sh import_ssh.sh .vimrc .zshrc .zlogin .tmux.conf .config/nvim
 )
 OMARCHY_CONFLICT_FILES=(
-    .config/shell .config/git/dotfiles.gitconfig .config/git/ignore
+    .config/shell/personal.sh .config/shell/functions.sh
+    .config/starship/dotfiles.toml
+    .config/git/dotfiles.gitconfig .config/git/ignore
     export_ssh.sh import_ssh.sh
 )
+
+# Directories kept as real directories before stowing so GNU Stow links
+# individual files instead of folding the directory into the repository.
+REAL_CONFIG_DIRS=(.config/git)
+OMARCHY_REAL_CONFIG_DIRS=(.config/git .config/shell .config/starship)
 
 if is_omarchy; then
     PROFILE="omarchy"
@@ -82,6 +90,7 @@ if is_omarchy; then
     CONFIG_STEPS=("${OMARCHY_CONFIG_STEPS[@]}")
     STOW_DIRS=("${OMARCHY_STOW_DIRS[@]}")
     CONFLICT_FILES=("${OMARCHY_CONFLICT_FILES[@]}")
+    REAL_CONFIG_DIRS=("${OMARCHY_REAL_CONFIG_DIRS[@]}")
 else
     PROFILE="default"
 fi
@@ -114,28 +123,77 @@ is_stale_stow_link() {
     return 1
 }
 
+# Return 0 when a live directory symlink is a folded stow link into this repo.
+is_folded_stow_dir() {
+    local target="$1" relative_path="$2" package
+    for package in "${STOW_DIRS[@]}"; do
+        if [ -d "$DOTFILES_DIR/$package/$relative_path" ] && [ "$target" -ef "$DOTFILES_DIR/$package/$relative_path" ]; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+ensure_stow() {
+    command -v stow >/dev/null 2>&1 && return 0
+    if is_true "${AUTO_INSTALL_STOW:-1}"; then
+        echo "GNU Stow not found; installing stow..."
+        if is_macos && load_brew_shellenv; then
+            brew install stow || true
+        elif command -v pacman >/dev/null 2>&1; then
+            pacman_install stow || true
+        elif command -v apt-get >/dev/null 2>&1; then
+            apt_update_once && sudo apt-get install -y --no-install-recommends stow || true
+        fi
+    fi
+    if ! command -v stow >/dev/null 2>&1; then
+        if is_omarchy; then
+            echo "GNU Stow is not installed. Run 'omarchy pkg add stow' (or './bootstrap.sh' without ONLY_STOW) first." >&2
+        else
+            echo "GNU Stow is not installed. Install 'stow' (or run './bootstrap.sh' without ONLY_STOW) first." >&2
+        fi
+        return 1
+    fi
+}
+
 stow_configs() {
-    local file target timestamp extra_files=()
+    local dir file target timestamp extra_files=()
+    ensure_stow || return 1
+
     timestamp="$(date +%Y%m%d_%H%M%S)"
     if [ -n "${EXTRA_CONFLICT_FILES:-}" ]; then
         read -r -a extra_files <<<"$EXTRA_CONFLICT_FILES"
     fi
 
     echo "Checking for existing config files..."
+    for dir in "${REAL_CONFIG_DIRS[@]}"; do
+        target="$HOME/$dir"
+        if [ -L "$target" ] && [ ! -e "$target" ] && is_stale_stow_link "$target" "$dir"; then
+            echo "  Removing stale symlink $dir -> $(readlink "$target")"
+            rm -- "$target"
+        elif [ -L "$target" ] && is_folded_stow_dir "$target" "$dir"; then
+            echo "  Unfolding directory symlink $dir"
+            rm -- "$target"
+        fi
+    done
+
     for file in "${CONFLICT_FILES[@]}" "${extra_files[@]}"; do
         target="$HOME/$file"
         if [ -L "$target" ] && [ ! -e "$target" ] && is_stale_stow_link "$target" "$file"; then
             echo "  Removing stale symlink $file -> $(readlink "$target")"
             rm -- "$target"
-        elif [ -e "$target" ] && [ ! -L "$target" ]; then
+        elif [ -e "$target" ] && [ ! -L "$target" ] && [ ! -L "$(dirname "$target")" ]; then
             echo "  Backing up existing $file to $target.backup.$timestamp"
             mv "$target" "$target.backup.$timestamp"
         fi
     done
 
-    # Keep ~/.config/git a real directory: stow would otherwise fold it into a
-    # link to the repository, and anything written there would land in it.
-    mkdir -p "$HOME/.config/git"
+    # Keep shared ~/.config subdirectories real: stow would otherwise fold
+    # them into links to the repository, and anything written there would land
+    # in git.
+    for dir in "${REAL_CONFIG_DIRS[@]}"; do
+        mkdir -p "$HOME/$dir"
+    done
 
     echo "Stowing configurations..."
     stow -v -R -t "$HOME" -d "$DOTFILES_DIR" "${STOW_DIRS[@]}"
@@ -147,8 +205,10 @@ for step in "${INSTALL_STEPS[@]}"; do
     run_step "${step%%:*}" "${step#*:}"
 done
 
-# Shared VS Code user data directories.
-mkdir -p "$HOME/.code-data/kariha70" "$HOME/.code-data/michag"
+# Shared VS Code Insiders user data directories (only when installed).
+if command -v code-insiders >/dev/null 2>&1; then
+    mkdir -p "$HOME/.code-data/kariha70" "$HOME/.code-data/michag"
+fi
 
 if is_true "${SKIP_STOW:-0}"; then
     echo "Skipping stow (via SKIP_STOW)."
