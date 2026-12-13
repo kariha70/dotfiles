@@ -10,6 +10,16 @@ source "$SCRIPT_DIR/lib/helpers.sh"
 # Machine-specific Git settings live in ~/.gitconfig.local, which the stowed
 # ~/.config/git/dotfiles.gitconfig includes in every profile.
 GIT_LOCAL="$HOME/.gitconfig.local"
+if is_omarchy; then
+    require_omarchy_config_home
+    if [[ -L $GIT_LOCAL ]]; then
+        echo "Warning: leaving symlinked $GIT_LOCAL untouched." >&2
+        exit 0
+    fi
+    if [[ -e $GIT_LOCAL ]]; then
+        git config --file "$GIT_LOCAL" --no-includes --list >/dev/null
+    fi
+fi
 
 # Set a key in ~/.gitconfig.local, replacing any existing values.
 set_local_git() {

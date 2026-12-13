@@ -18,20 +18,20 @@ Every direct-download installer detects the CPU architecture at runtime and fetc
 
 ## Omarchy
 
-[Omarchy](https://omarchy.org/) is detected automatically (`/usr/share/omarchy`) and gets its own **Omarchy profile**. Omarchy already ships an opinionated, themed setup: bash with starship, mise, zoxide, fzf, eza, Neovim (LazyVim), tmux, a Nerd Font, gh, Node.js, uv, and herdr/pi. The profile keeps all of that and only layers personal settings on top, so `omarchy theme set`, `omarchy refresh`, and `omarchy update` keep working.
+[Omarchy](https://omarchy.org/) is detected automatically (`/usr/share/omarchy`) and gets its own **Omarchy profile**. Omarchy already ships an opinionated, themed setup: bash with starship, mise, zoxide, fzf, eza, Neovim (LazyVim), tmux, a Nerd Font, Node.js, uv, and herdr/pi. The profile keeps all of that and only layers personal settings on top, so `omarchy theme set`, `omarchy refresh`, and `omarchy update` keep working.
 
 **What runs**
 
 | Step | What it does |
 |------|--------------|
-| `install/omarchy.sh` | Extra CLIs with `omarchy pkg add` (stow, delta, direnv, atuin, bash-preexec, just, yazi, bottom, kubectl, helm, …), Go and Bun with `omarchy install dev-env`, AI CLIs (`claude`, `codex`, `copilot`) with `omarchy install ai cli`, and `install/npm-globals.txt` |
+| `install/omarchy.sh` | Extra CLIs with `omarchy pkg add` (stow, delta, direnv, atuin, bash-preexec, just, yazi, bottom, kubectl, helm, …), GitHub CLI through the curated installer when missing, Go and Bun via mise or `omarchy install dev-env`, AI CLIs (`claude`, `codex`, `copilot`) with `omarchy install ai cli`, and `install/npm-globals.txt` |
 | `install/rust.sh` | rustup via `omarchy pkg add` (Omarchy's own dev-env pipes an unverified script) |
 | `install/azure-cli.sh` | Azure CLI via `omarchy pkg add` |
-| stow `omarchy/` | `~/.config/shell/{personal,aliases-common,functions,ssh-theme}.sh`, `~/.config/git/dotfiles.gitconfig`, `~/.config/starship/dotfiles.toml`, `~/.config/atuin/config.toml`, `~/.config/ripgreprc`, `~/.config/git/ignore` |
+| stow `omarchy/` | `~/.config/shell/{personal,blesh,aliases-common,functions,ssh-theme}.sh`, `~/.config/git/dotfiles.gitconfig`, `~/.config/starship/dotfiles.toml`, `~/.config/atuin/config.toml`, `~/.config/ripgreprc`, `~/.config/git/ignore` |
 | `install/git-config.sh` | 1Password SSH signing in `~/.gitconfig.local` (keeps Omarchy's gh credential helper) |
 | `install/omarchy-config.sh` | Sources `personal.sh` at the end of Omarchy's `~/.bashrc` and includes `dotfiles.gitconfig` from `~/.config/git/config` (once each) |
 
-**What is skipped**: Oh My Zsh, Powerlevel10k, MesloLGS font, the zsh login shell, the `bash`/`zsh`/`git`/`tmux`/`nvim`/`vim` stow packages, pinned tmux/Neovim/eza/release-tool installs, gh, uv, the npm-based `install/ai-tools.sh` installer, the pinned Node.js/Go runtimes, and the SSH server (run `bash install/ssh.sh` if you want one).
+**What is skipped**: Oh My Zsh, Powerlevel10k, MesloLGS font, the zsh login shell, the `bash`/`zsh`/`git`/`tmux`/`nvim`/`vim` stow packages, pinned tmux/Neovim/eza/release-tool installs, uv, the npm-based `install/ai-tools.sh` installer, the pinned Node.js/Go runtimes, and the SSH server (run `bash install/ssh.sh` if you want one).
 
 **Bash instead of zsh**: everything the zsh setup provides is available in bash:
 
@@ -49,6 +49,44 @@ Every direct-download installer detects the CPU architecture at runtime and fetc
 Omarchy's own names win: `ls`/`lt` (eza), `cd` (zoxide), `t` (tmux `Work` session), `c` (opencode), `n` (nvim), `ff`, and the `ga`/`gd` worktree functions are not redefined.
 
 Use `DOTFILES_PROFILE=default ./bootstrap.sh` to force the full cross-platform profile instead, or `DOTFILES_PROFILE=omarchy` to force this one.
+
+### Package selection
+
+The core requires GNU Stow and git-delta. Bootstrap checks the installed package database before installing anything and reports unavailable or conflicting optional packages. It stops if the Omarchy CLI is missing. Run system upgrades separately with `omarchy update`.
+
+| Group | Installs |
+|---|---|
+| `terminal` | Atuin, bash-preexec, hyperfine, file managers and terminal utilities |
+| `development` | ShellCheck, direnv, just, GitHub CLI, mise runtimes, npm tools and Rust |
+| `kubernetes` | kubectl and Helm |
+| `ai` | Herdr, Pi and the agents selected by `OMARCHY_AI_CLIS` |
+| `azure` | Azure CLI |
+
+All five groups are enabled by default. Use `OMARCHY_GROUPS=""` for the core alone. Explicit `EXTRA_TOOLS` and `OMARCHY_BLESH=1` are independent of group selection. Omitting a group leaves installed tools in place.
+
+```bash
+OMARCHY_GROUPS="terminal development" ./bootstrap.sh --dry-run
+OMARCHY_GROUPS="terminal development" ./bootstrap.sh
+OMARCHY_GROUPS="terminal development" just doctor
+```
+
+The development group accepts `go`, `bun`, `node`, `deno`, `python`, `java` and `dotnet` in `OMARCHY_DEV_ENVS`. If a global mise version is configured but missing, bootstrap installs that version. Only unconfigured runtimes use Omarchy’s dev-env installer. Rust has a separate verified step controlled by `SKIP_RUST`. Set `SKIP_GH=1` to skip GitHub CLI installation.
+
+### Profile changes and recovery
+
+Omarchy uses `~/.config`. Bootstrap rejects a different `XDG_CONFIG_HOME` before making changes. Python 3.8+ and Git are required for configuration planning. Use `./bootstrap.sh --dry-run` to inspect the selected steps, packages, backups and links. The preview describes runtime checks without running their installers.
+
+When switching profiles, bootstrap removes links owned by the other profile in this checkout. It preserves unrelated symlinks and stops on conflicting targets. Existing files are moved to timestamped sibling backups. The backup index at `~/.local/state/dotfiles/backups.json` lets bootstrap restore them when a profile releases a path. Older backups without an index entry stay untouched. A failed Stow operation restores the previous files and links. Packages and runtime installations are outside that rollback.
+
+| Command | Purpose |
+|---|---|
+| `just doctor` | Check required commands, the installed base manifest, links, Git and shell hooks, and collisions with Omarchy’s Bash definitions |
+| `just restow` | Re-link the overlay and repair missing or incomplete managed includes after a refresh. This also runs local Git configuration unless `SKIP_GIT_CONFIG=1` |
+| `just benchmark` | Compare warm Bash startup with and without the overlay in a temporary home. Set `BENCH_RUNS` to change the default of 15 runs |
+| `./bootstrap.sh --uninstall-omarchy --dry-run` | Preview managed links, hook removal and backup restoration |
+| `just uninstall-omarchy` | Remove the managed overlay and restore recorded backups. Installed packages, local Git settings and `local.sh` stay in place |
+
+Symlinked Bash and Git configuration files are left untouched. If you manage them elsewhere, add the includes there. Git configuration is validated before editing. The SSH tint calls Omarchy’s existing SSH function so terminal cleanup and automatic reconnect remain available even with `SSH_THEME_ENABLED=0`. The optional ble.sh installation leaves replacement conflicts to the package manager and never explicitly removes the existing package.
 
 ## WSL
 

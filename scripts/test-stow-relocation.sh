@@ -3,6 +3,12 @@
 set -e
 set -o pipefail
 
+# Keep the caller's XDG paths, skip flags and interactive settings out of fixtures.
+if [[ ${DOTFILES_TEST_CLEAN-} != 1 ]]; then
+    exec env -i DOTFILES_TEST_CLEAN=1 PATH="$PATH" TERM="${TERM:-dumb}" TMPDIR="${TMPDIR:-/tmp}" \
+        HOME="$HOME" USER="${USER:-test}" bash "$0"
+fi
+
 SOURCE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TEST_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/dotfiles-stow-relocation.XXXXXX")"
 TEST_HOME="$TEST_ROOT/home"
@@ -77,7 +83,7 @@ done
 FOREIGN_HOME="$TEST_ROOT/foreign-home"
 mkdir -p "$FOREIGN_HOME"
 ln -s "somewhere/else/.bashrc" "$FOREIGN_HOME/.bashrc"
-if HOME="$FOREIGN_HOME" \
+if HOME="$FOREIGN_HOME" DOTFILES_PROFILE=default \
     ONLY_STOW=1 \
     SKIP_GIT_SIGNING=1 \
     SKIP_GIT_CREDENTIALS=1 \

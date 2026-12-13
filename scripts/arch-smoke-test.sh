@@ -39,10 +39,9 @@ export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
 shellcheck \
     "$ROOT_DIR/bootstrap.sh" \
     "$ROOT_DIR"/install/*.sh \
-    "$ROOT_DIR/install/lib/helpers.sh" \
-    "$ROOT_DIR/install/lib/releases.sh" \
+    "$ROOT_DIR"/install/lib/*.sh \
     "$ROOT_DIR"/scripts/*.sh \
-    "$ROOT_DIR/omarchy/.config/shell/personal.sh" \
+    "$ROOT_DIR"/omarchy/.config/shell/*.sh \
     "$ROOT_DIR"/bash/.config/shell/*.sh
 
 eval "$(mise env -s bash)"
@@ -77,5 +76,7 @@ bash "$ROOT_DIR/bootstrap.sh"
 
 # Exercise the Omarchy profile overlay in an isolated throwaway HOME.
 bash "$ROOT_DIR/scripts/test-omarchy-profile.sh"
+bash "$ROOT_DIR/scripts/test-omarchy-installer.sh"
+bash "$ROOT_DIR/scripts/test-omarchy-lifecycle.sh"
 
 echo "Arch Linux bootstrap smoke test passed."

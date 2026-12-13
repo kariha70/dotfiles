@@ -33,7 +33,7 @@ fi
 if command -v apt-get >/dev/null 2>&1; then
     echo "Installing apt packages..."
     apt_update_once
-    PACKAGES+=(build-essential)
+    PACKAGES+=(build-essential python3)
     if is_wsl; then
         OPTIONAL_PACKAGES+=(wslu)
     else
@@ -83,7 +83,7 @@ if command -v apt-get >/dev/null 2>&1; then
     fi
 elif command -v pacman >/dev/null 2>&1; then
     echo "Installing pacman packages..."
-    PACKAGES+=(base-devel openssh libsecret)
+    PACKAGES+=(base-devel openssh libsecret python)
     pacman_update_once
     for pkg in "${OPTIONAL_PACKAGES[@]}"; do
         [ "$pkg" = "gh" ] && pkg="github-cli"

@@ -67,7 +67,10 @@ jobs:
         run: bash scripts/test-default-profile.sh
 
       - name: Test Omarchy profile
-        run: bash scripts/test-omarchy-profile.sh
+        run: |
+          bash scripts/test-omarchy-profile.sh
+          bash scripts/test-omarchy-installer.sh
+          bash scripts/test-omarchy-lifecycle.sh
 
       - name: Idempotency test
         run: |
