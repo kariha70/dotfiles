@@ -24,8 +24,8 @@ STOW_TARGETS=(
     ".gitconfig|git/.gitconfig|dotfiles/git/.gitconfig"
     ".config/git/dotfiles.gitconfig|git/.config/git/dotfiles.gitconfig|../../dotfiles/git/.config/git/dotfiles.gitconfig"
     ".gitignore_global|git/.gitignore_global|dotfiles/git/.gitignore_global"
-    "export_ssh.sh|git/export_ssh.sh|dotfiles/git/export_ssh.sh"
-    "import_ssh.sh|git/import_ssh.sh|dotfiles/git/import_ssh.sh"
+    ".config/atuin/config.toml|bash/.config/atuin/config.toml|../../dotfiles/bash/.config/atuin/config.toml"
+    ".config/ripgreprc|bash/.config/ripgreprc|../dotfiles/bash/.config/ripgreprc"
     ".config/nvim|nvim/.config/nvim|../dotfiles/nvim/.config/nvim"
     ".tmux.conf|tmux/.tmux.conf|dotfiles/tmux/.tmux.conf"
     ".vimrc|vim/.vimrc|dotfiles/vim/.vimrc"
@@ -78,13 +78,13 @@ fi
 # Omarchy profile: stale folded directory links and stale file links are
 # replaced by real ~/.config directories with individual symlinks.
 OMARCHY_HOME="$TEST_ROOT/omarchy-home"
-mkdir -p "$OMARCHY_HOME/.config/git"
+mkdir -p "$OMARCHY_HOME/.config/git" "$OMARCHY_HOME/.config/atuin"
 ln -s "../old-dotfiles/omarchy/.config/shell" "$OMARCHY_HOME/.config/shell"
 ln -s "../old-dotfiles/omarchy/.config/starship" "$OMARCHY_HOME/.config/starship"
+ln -s "../../old-dotfiles/omarchy/.config/atuin/config.toml" "$OMARCHY_HOME/.config/atuin/config.toml"
+ln -s "../old-dotfiles/omarchy/.config/ripgreprc" "$OMARCHY_HOME/.config/ripgreprc"
 ln -s "../../old-dotfiles/omarchy/.config/git/dotfiles.gitconfig" "$OMARCHY_HOME/.config/git/dotfiles.gitconfig"
 ln -s "../../old-dotfiles/omarchy/.config/git/ignore" "$OMARCHY_HOME/.config/git/ignore"
-ln -s "old-dotfiles/omarchy/export_ssh.sh" "$OMARCHY_HOME/export_ssh.sh"
-ln -s "old-dotfiles/omarchy/import_ssh.sh" "$OMARCHY_HOME/import_ssh.sh"
 
 HOME="$OMARCHY_HOME" \
 XDG_CONFIG_HOME="$OMARCHY_HOME/.config" \
@@ -94,7 +94,7 @@ SKIP_GIT_CONFIG=1 \
 SKIP_OMARCHY_CONFIG=1 \
     bash "$SOURCE_ROOT/bootstrap.sh"
 
-for dir in .config/git .config/shell .config/starship; do
+for dir in .config/git .config/shell .config/starship .config/atuin; do
     if [ ! -d "$OMARCHY_HOME/$dir" ] || [ -L "$OMARCHY_HOME/$dir" ]; then
         echo "Expected Omarchy $dir to be a real directory after relocation."
         exit 1
@@ -103,11 +103,13 @@ done
 for target_spec in \
     ".config/shell/personal.sh|omarchy/.config/shell/personal.sh" \
     ".config/shell/functions.sh|omarchy/.config/shell/functions.sh" \
+    ".config/shell/aliases-common.sh|omarchy/.config/shell/aliases-common.sh" \
+    ".config/shell/ssh-theme.sh|omarchy/.config/shell/ssh-theme.sh" \
     ".config/starship/dotfiles.toml|omarchy/.config/starship/dotfiles.toml" \
+    ".config/atuin/config.toml|omarchy/.config/atuin/config.toml" \
+    ".config/ripgreprc|omarchy/.config/ripgreprc" \
     ".config/git/dotfiles.gitconfig|omarchy/.config/git/dotfiles.gitconfig" \
-    ".config/git/ignore|omarchy/.config/git/ignore" \
-    "export_ssh.sh|omarchy/export_ssh.sh" \
-    "import_ssh.sh|omarchy/import_ssh.sh"; do
+    ".config/git/ignore|omarchy/.config/git/ignore"; do
     IFS='|' read -r target_path source_path <<< "$target_spec"
     target="$OMARCHY_HOME/$target_path"
     if [ ! -L "$target" ] || [ ! "$target" -ef "$SOURCE_ROOT/$source_path" ]; then

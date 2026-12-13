@@ -92,15 +92,18 @@ done
 
 # Overlays are stowed into real ~/.config subdirectories (never folded into the
 # repository) and hooked in exactly once.
-for dir in .config/git .config/shell .config/starship; do
+for dir in .config/git .config/shell .config/starship .config/atuin; do
     [ -d "$TEST_HOME/$dir" ] && [ ! -L "$TEST_HOME/$dir" ] || fail "HOME/$dir was folded into a symlink"
 done
 [ -L "$TEST_HOME/.config/shell/personal.sh" ] && [ -f "$TEST_HOME/.config/shell/personal.sh" ] || fail "personal.sh not stowed"
+[ -L "$TEST_HOME/.config/shell/aliases-common.sh" ] && [ -f "$TEST_HOME/.config/shell/aliases-common.sh" ] || fail "aliases-common.sh not stowed"
+[ -L "$TEST_HOME/.config/shell/ssh-theme.sh" ] && [ -f "$TEST_HOME/.config/shell/ssh-theme.sh" ] || fail "ssh-theme.sh not stowed"
+[ -L "$TEST_HOME/.config/atuin/config.toml" ] && [ -f "$TEST_HOME/.config/atuin/config.toml" ] || fail "atuin config.toml not stowed"
+[ -L "$TEST_HOME/.config/ripgreprc" ] && [ -f "$TEST_HOME/.config/ripgreprc" ] || fail "ripgreprc not stowed"
 [ -L "$TEST_HOME/.config/git/dotfiles.gitconfig" ] && [ -f "$TEST_HOME/.config/git/dotfiles.gitconfig" ] || fail "dotfiles.gitconfig not stowed"
 [ -L "$TEST_HOME/.config/starship/dotfiles.toml" ] && [ -f "$TEST_HOME/.config/starship/dotfiles.toml" ] || fail "starship prompt config not stowed"
 [ ! -e "$TEST_HOME/.config/starship.toml" ] || fail "Omarchy's ~/.config/starship.toml was replaced"
 grep -q node_modules "$TEST_HOME/.config/git/ignore" || fail "HOME/.config/git/ignore does not resolve to the global ignore list"
-[ -f "$TEST_HOME/export_ssh.sh" ] || fail "export_ssh.sh not stowed"
 [ "$(grep -c '>>> dotfiles personal layer >>>' "$TEST_HOME/.bashrc")" = 1 ] || fail "personal layer hook missing from ~/.bashrc"
 [ "$(grep -c 'path = dotfiles.gitconfig' "$TEST_HOME/.config/git/config")" = 1 ] || fail "git include missing"
 [ ! -e "$TEST_ROOT/gh.calls" ] || fail "install/git-config.sh called gh auth setup-git despite Omarchy's global gh helper"
@@ -126,15 +129,43 @@ if grep -q . < <(find "$TEST_HOME" -name '*.backup.*'); then
 fi
 
 # Interactive bash loads Omarchy's rc, then the personal layer, without errors,
-# keeps Omarchy's names, adds ~/.cargo/bin to PATH, and honors DOTFILES_STARSHIP=0.
+# keeps Omarchy's names, adds ~/.cargo/bin to PATH, sets RIPGREP_CONFIG_PATH,
+# sources optional local.sh, and honors DOTFILES_STARSHIP=0.
+echo 'export DOTFILES_LOCAL_TEST=loaded' >"$TEST_HOME/.config/shell/local.sh"
 # shellcheck disable=SC2016 # expanded by the test shell
 output="$(HOME="$TEST_HOME" XDG_CONFIG_HOME="$TEST_HOME/.config" OMARCHY_PATH="$FAKE_OMARCHY" DOTFILES_BLESH=0 \
-    bash -i -c 'alias g gs ll; type -t y extract web_search; ga; echo "starship=$STARSHIP_CONFIG"; case ":$PATH:" in *":$HOME/.cargo/bin:"*) echo cargo-path-ok ;; esac' 2>"$TEST_ROOT/stderr" </dev/null)"
+    bash -i -c 'alias g gs ll; type -t y extract web_search ssh; ga; echo "starship=$STARSHIP_CONFIG"; echo "rg=$RIPGREP_CONFIG_PATH"; echo "local=$DOTFILES_LOCAL_TEST"; case ":$PATH:" in *":$HOME/.cargo/bin:"*) echo cargo-path-ok ;; esac' 2>"$TEST_ROOT/stderr" </dev/null)"
+rm -f "$TEST_HOME/.config/shell/local.sh"
 grep -v -e 'cannot set terminal process group' -e 'no job control' -e "stty: 'standard input'" "$TEST_ROOT/stderr" | grep . && fail "interactive bash printed errors"
-for expected in "alias g='git'" "alias gs='git status'" "alias ll=" "omarchy worktree" "starship=$TEST_HOME/.config/starship/dotfiles.toml" "cargo-path-ok"; do
+for expected in \
+    "alias g='git'" "alias gs='git status'" "alias ll=" "omarchy worktree" \
+    "starship=$TEST_HOME/.config/starship/dotfiles.toml" \
+    "rg=$TEST_HOME/.config/ripgreprc" \
+    "local=loaded" \
+    "cargo-path-ok"; do
     grep -Fq "$expected" <<<"$output" || fail "interactive bash output lacks: $expected"
 done
-[ "$(grep -c '^function$' <<<"$output")" = 3 ] || fail "personal functions not defined"
+[ "$(grep -c '^function$' <<<"$output")" = 4 ] || fail "personal functions (including ssh wrapper) not defined"
+
+# ssh-theme.sh validates hex colors and preserves exit code on non-TTY / TMUX / disabled calls.
+SSH_BIN="$TEST_ROOT/ssh-bin"
+mkdir -p "$SSH_BIN"
+cat >"$SSH_BIN/ssh" <<'EOF'
+#!/bin/bash
+printf 'stub-ssh:%s\n' "$*"
+exit 42
+EOF
+chmod +x "$SSH_BIN/ssh"
+PATH="$SSH_BIN:$PATH" bash -c '
+    source "$1"
+    _dotfiles_ssh_valid_hex "#1a2B3c" || exit 1
+    _dotfiles_ssh_valid_hex "#12345" && exit 1
+    _dotfiles_ssh_valid_hex "red;evil" && exit 1
+    out="$(ssh -V)" && exit 1
+    rc=$?
+    [ "$rc" -eq 42 ] || exit 1
+    [ "$out" = "stub-ssh:-V" ] || exit 1
+' _ "$SOURCE_ROOT/bash/.config/shell/ssh-theme.sh" || fail "ssh-theme.sh checks failed"
 
 # Nested shell with DOTFILES_STARSHIP=0 reverts STARSHIP_CONFIG back to Omarchy's default.
 # shellcheck disable=SC2016 # expanded by the test shell
@@ -311,11 +342,13 @@ grep -Fqx "omarchy pkg aur accessible" "$TEST_ROOT/installer.calls" || fail "ins
 grep -Fqx "omarchy pkg drop blesh" "$TEST_ROOT/installer.calls" || fail "install/omarchy.sh did not drop blesh via omarchy pkg drop"
 grep -Fqx "omarchy pkg aur add blesh-git" "$TEST_ROOT/installer.calls" || fail "install/omarchy.sh did not install blesh-git"
 
-# The prompt config parses cleanly (when starship is available).
+# The prompt configs parse cleanly (when starship is available).
 if command -v starship >/dev/null 2>&1; then
-    XDG_CACHE_HOME="$TEST_ROOT/cache" STARSHIP_CONFIG="$TEST_HOME/.config/starship/dotfiles.toml" starship prompt >/dev/null 2>"$TEST_ROOT/starship.err"
-    XDG_CACHE_HOME="$TEST_ROOT/cache" STARSHIP_CONFIG="$TEST_HOME/.config/starship/dotfiles.toml" starship prompt --right >/dev/null 2>>"$TEST_ROOT/starship.err"
-    grep . "$TEST_ROOT/starship.err" && fail "starship reported problems with dotfiles.toml"
+    for cfg in "$TEST_HOME/.config/starship/dotfiles.toml" "$SOURCE_ROOT/windows/starship.toml"; do
+        XDG_CACHE_HOME="$TEST_ROOT/cache" STARSHIP_CONFIG="$cfg" starship prompt >/dev/null 2>"$TEST_ROOT/starship.err"
+        XDG_CACHE_HOME="$TEST_ROOT/cache" STARSHIP_CONFIG="$cfg" starship prompt --right >/dev/null 2>>"$TEST_ROOT/starship.err"
+        grep . "$TEST_ROOT/starship.err" && fail "starship reported problems with $cfg"
+    done
 fi
 
 echo "Omarchy profile test passed."
