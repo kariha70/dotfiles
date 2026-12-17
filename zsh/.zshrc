@@ -14,8 +14,21 @@ fi
 
 # .zshrc
 
+# Deduplicate PATH and FPATH entries across nested shells and tmux panes.
+typeset -U path fpath
+
+# Load Homebrew environment early (zero subprocesses) so Homebrew binaries
+# win over macOS system tools and site-functions are on fpath before compinit.
+if [[ -f "$HOME/.config/shell/homebrew.sh" ]]; then
+  . "$HOME/.config/shell/homebrew.sh"
+fi
+
 # Path to your oh-my-zsh installation.
 export ZSH="$HOME/.oh-my-zsh"
+
+# install/ohmyzsh.sh pins Oh My Zsh to an exact detached commit; disable
+# Oh My Zsh's own auto-updater.
+zstyle ':omz:update' mode disabled
 
 # Set name of the theme to load --- if set to "random", it will
 # load a random theme each time oh-my-zsh is loaded, in which case,
@@ -28,13 +41,14 @@ ZSH_THEME="powerlevel10k/powerlevel10k"
 # Custom plugins may be added to $ZSH_CUSTOM/plugins/
 # Example format: plugins=(rails git textmate ruby lighthouse)
 # Add wisely, as too many plugins slow down shell startup.
+# Keep zsh-syntax-highlighting last so it wraps ZLE widgets added by earlier plugins.
 plugins=(
     git
-    zsh-autosuggestions
-    zsh-syntax-highlighting
     fzf
     web-search
     extract
+    zsh-autosuggestions
+    zsh-syntax-highlighting
 )
 
 source $ZSH/oh-my-zsh.sh

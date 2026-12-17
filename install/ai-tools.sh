@@ -8,6 +8,10 @@ SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 source "$SCRIPT_DIR/lib/helpers.sh"
 source_versions "$SCRIPT_DIR"
 
+if is_macos; then
+    load_brew_shellenv || true
+fi
+
 echo "Installing AI coding tools (Herdr, Codex, Claude Code, GitHub Copilot, Pi)..."
 
 if is_macos; then
@@ -35,7 +39,15 @@ fi
 
 MISE_BIN="$(resolve_mise_bin)"
 eval "$(cd "$HOME" && "$MISE_BIN" env -s bash)"
-for command_name in codex claude copilot pi; do
+# Linux installs herdr into ~/.local/bin (install/lib/releases.sh), which may
+# not be on PATH yet during a fresh bootstrap.
+if [ -d "$HOME/.local/bin" ]; then
+    case ":$PATH:" in
+        *":$HOME/.local/bin:"*) ;;
+        *) export PATH="$HOME/.local/bin:$PATH" ;;
+    esac
+fi
+for command_name in herdr codex claude copilot pi; do
     if ! command -v "$command_name" >/dev/null 2>&1; then
         echo "AI tool installation completed, but '$command_name' is not on PATH."
         exit 1

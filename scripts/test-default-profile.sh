@@ -50,7 +50,7 @@ run_bootstrap() {
 }
 
 snapshot() {
-    (cd "$TEST_HOME" && find . -mindepth 1 \( -type l -printf '%p -> %l\n' \) -o \( -type f -printf '%p\n' -exec cat {} \; \) | sort)
+    python3 -B "$SOURCE_ROOT/scripts/snapshot-home.py" "$TEST_HOME"
 }
 
 run_bootstrap
@@ -70,6 +70,7 @@ for spec in \
     ".config/shell/functions.sh|bash/.config/shell/functions.sh" \
     ".config/shell/aliases-common.sh|bash/.config/shell/aliases-common.sh" \
     ".config/shell/ssh-theme.sh|bash/.config/shell/ssh-theme.sh" \
+    ".config/shell/homebrew.sh|bash/.config/shell/homebrew.sh" \
     ".config/shell/mise-activate.sh|bash/.config/shell/mise-activate.sh" \
     ".config/atuin/config.toml|bash/.config/atuin/config.toml" \
     ".config/ripgreprc|bash/.config/ripgreprc" \

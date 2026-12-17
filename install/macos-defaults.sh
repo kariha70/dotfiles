@@ -19,9 +19,12 @@ fi
 
 echo "Applying macOS system defaults..."
 
-# Close System Settings to prevent it from overriding changes.
-osascript -e 'tell application "System Preferences" to quit' 2>/dev/null || true
-osascript -e 'tell application "System Settings" to quit' 2>/dev/null || true
+# Close System Settings only if it is currently running (avoids launching it on macOS 13+).
+for settings_app in "System Settings" "System Preferences"; do
+    if pgrep -xq "$settings_app"; then
+        osascript -e "tell application \"$settings_app\" to quit" 2>/dev/null || true
+    fi
+done
 
 ###############################################################################
 # General UI/UX                                                               #
@@ -38,8 +41,11 @@ defaults write NSGlobalDomain PMPrintingExpandedStateForPrint2 -bool true
 # Save to disk (not iCloud) by default
 defaults write NSGlobalDomain NSDocumentSaveNewDocumentsToCloud -bool false
 
-# Disable the "Are you sure you want to open this application?" dialog
-defaults write com.apple.LaunchServices LSQuarantine -bool false
+# Opt-in: disable the "Are you sure you want to open this application?" dialog.
+# Kept off by default so macOS download quarantine prompts remain active.
+if is_true "${DISABLE_MACOS_QUARANTINE:-0}"; then
+    defaults write com.apple.LaunchServices LSQuarantine -bool false
+fi
 
 # Disable automatic termination of inactive apps
 defaults write NSGlobalDomain NSDisableAutomaticTermination -bool true
@@ -64,7 +70,10 @@ defaults write NSGlobalDomain NSAutomaticQuoteSubstitutionEnabled -bool false
 defaults write NSGlobalDomain NSAutomaticPeriodSubstitutionEnabled -bool false
 
 # Enable full keyboard access for all controls (Tab in modal dialogs)
-defaults write NSGlobalDomain AppleKeyboardUIMode -int 3
+defaults write NSGlobalDomain AppleKeyboardUIMode -int 2
+
+# Disable press-and-hold accent picker globally in favor of key repeat (useful in editors and terminals)
+defaults write NSGlobalDomain ApplePressAndHoldEnabled -bool false
 
 # Set fast key repeat rate
 defaults write NSGlobalDomain KeyRepeat -int 2
@@ -149,13 +158,18 @@ defaults write com.apple.screencapture disable-shadow -bool true
 # Safari & WebKit                                                             #
 ###############################################################################
 
-# Show the full URL in the address bar
-defaults write com.apple.Safari ShowFullURLInSmartSearchField -bool true
-
-# Enable the Develop menu and Web Inspector
-defaults write com.apple.Safari IncludeDevelopMenu -bool true
-defaults write com.apple.Safari WebKitDeveloperExtrasEnabledPreferenceKey -bool true
-defaults write com.apple.Safari com.apple.Safari.ContentPageGroupIdentifier.WebKit2DeveloperExtrasEnabled -bool true
+# Safari preferences live in a TCC-protected container on modern macOS and
+# require Full Disk Access for the terminal. Fail softly so the rest of the
+# defaults still apply.
+SAFARI_DEFAULTS_APPLIED=0
+if defaults write com.apple.Safari ShowFullURLInSmartSearchField -bool true 2>/dev/null &&
+    defaults write com.apple.Safari IncludeDevelopMenu -bool true 2>/dev/null &&
+    defaults write com.apple.Safari WebKitDeveloperExtrasEnabledPreferenceKey -bool true 2>/dev/null &&
+    defaults write com.apple.Safari com.apple.Safari.ContentPageGroupIdentifier.WebKit2DeveloperExtrasEnabled -bool true 2>/dev/null; then
+    SAFARI_DEFAULTS_APPLIED=1
+else
+    echo "Skipping Safari defaults (grant Full Disk Access to your terminal to configure Safari)."
+fi
 
 # Add a context menu item for showing the Web Inspector in web views
 defaults write NSGlobalDomain WebKitDeveloperExtras -bool true
@@ -193,26 +207,13 @@ defaults write com.apple.TextEdit PlainTextEncoding -int 4
 defaults write com.apple.TextEdit PlainTextEncodingForWrite -int 4
 
 ###############################################################################
-# Mac App Store                                                               #
-###############################################################################
-
-# Enable the automatic update check
-defaults write com.apple.SoftwareUpdate AutomaticCheckEnabled -bool true
-
-# Download newly available updates in background
-defaults write com.apple.SoftwareUpdate AutomaticDownload -int 1
-
-# Install System data files & security updates
-defaults write com.apple.SoftwareUpdate CriticalUpdateInstall -int 1
-
-###############################################################################
 # Restart affected applications                                               #
 ###############################################################################
 
+# Avoid killing user apps like Safari (would discard open tabs/form state).
 APPS_TO_RESTART=(
     "Finder"
     "Dock"
-    "Safari"
     "SystemUIServer"
 )
 
@@ -220,4 +221,7 @@ for app in "${APPS_TO_RESTART[@]}"; do
     killall "$app" &>/dev/null || true
 done
 
+if [ "$SAFARI_DEFAULTS_APPLIED" -eq 1 ]; then
+    echo "Restart Safari for Safari defaults to take effect."
+fi
 echo "macOS defaults applied. Some changes may require a logout/restart to take effect."

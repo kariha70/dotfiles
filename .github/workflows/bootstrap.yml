@@ -109,28 +109,47 @@ jobs:
 
       - name: Run bootstrap
         run: |
-          export SKIP_SHELL=1 SKIP_GIT_SIGNING=1 SKIP_GIT_CREDENTIALS=1
+          export SKIP_SHELL=1 SKIP_GIT_SIGNING=1 SKIP_GIT_CREDENTIALS=1 SKIP_MACOS_GUI_APPS=1
           ./bootstrap.sh
 
-      - name: Verify Homebrew packages
+      - name: Verify Homebrew packages and login shell PATH
         run: |
-          echo "Checking installed tools..."
-          export PATH="$HOME/.local/bin:$PATH"
-          eval "$(mise env -s bash)"
-          for tool in zsh eza bat fzf rg fd zoxide nvim lazygit delta herdr codex claude copilot pi tmux stow just go node mise; do
-              command -v "$tool"
-          done
-          echo "All tool checks passed."
+          echo "Checking installed tools in interactive login zsh..."
+          POWERLEVEL9K_DISABLE_CONFIGURATION_WIZARD=true zsh -l -i -c '
+            set -e
+            for tool in zsh eza bat fzf rg fd zoxide nvim lazygit delta herdr codex claude copilot pi tmux stow just go node mise rustup rustc cargo uv bun gh az atuin direnv kubectl helm yazi spf; do
+                whence -p "$tool"
+            done
+            [[ "$(whence -p git)" == "$(brew --prefix)/bin/git" ]]
+            [[ "$(whence -p bash)" == "$(brew --prefix)/bin/bash" ]]
+            [[ "$(whence -p copilot)" == "$(cd "$HOME" && mise which --tool npm:@github/copilot copilot)" ]]
+            print -l $fpath | grep -Fq "$(brew --prefix)/share/zsh/site-functions"
+          ' </dev/null
+          echo "All macOS tool and shell checks passed."
 
       - name: Verify stow symlinks
         run: |
           echo "Checking stow symlinks..."
           test -L "$HOME/.bashrc"
+          test -L "$HOME/.bash_aliases"
           test -L "$HOME/.zshrc"
           test -L "$HOME/.gitconfig"
           test -L "$HOME/.tmux.conf"
           test -d "$HOME/.config/nvim"
           echo "All symlink checks passed."
+
+      - name: Test repository relocation
+        run: bash scripts/test-stow-relocation.sh
+
+      - name: Test default profile
+        run: bash scripts/test-default-profile.sh
+
+      - name: Idempotency test
+        run: |
+          echo "Running bootstrap again for idempotency check..."
+          export SKIP_SHELL=1 SKIP_GIT_SIGNING=1 SKIP_GIT_CREDENTIALS=1 SKIP_MACOS_GUI_APPS=1
+          ./bootstrap.sh
+          echo "Idempotency check passed."
 
   windows:
     runs-on: windows-latest

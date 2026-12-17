@@ -7,6 +7,10 @@ SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 # shellcheck source=lib/helpers.sh
 source "$SCRIPT_DIR/lib/helpers.sh"
 
+if is_macos; then
+    load_brew_shellenv || true
+fi
+
 # Machine-specific Git settings live in ~/.gitconfig.local, which the stowed
 # ~/.config/git/dotfiles.gitconfig includes in every profile.
 GIT_LOCAL="$HOME/.gitconfig.local"
@@ -32,6 +36,9 @@ if is_true "${SKIP_GIT_SIGNING:-0}"; then
 else
     if is_macos; then
         OP_SSH_SIGN="/Applications/1Password.app/Contents/MacOS/op-ssh-sign"
+        if [ ! -x "$OP_SSH_SIGN" ] && [ -x "$HOME/Applications/1Password.app/Contents/MacOS/op-ssh-sign" ]; then
+            OP_SSH_SIGN="$HOME/Applications/1Password.app/Contents/MacOS/op-ssh-sign"
+        fi
     else
         OP_SSH_SIGN="/opt/1Password/op-ssh-sign"
     fi

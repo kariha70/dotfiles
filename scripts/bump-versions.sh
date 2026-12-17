@@ -313,8 +313,23 @@ emit "NODE_VERSION=${node_version}" "GO_VERSION=${go_version}"
 for pin in \
     "RUSTUP_INSTALLER_SHA256|https://sh.rustup.rs" \
     "UV_INSTALLER_SHA256|https://astral.sh/uv/install.sh" \
-    "BUN_INSTALLER_SHA256|https://bun.sh/install" \
-    "HOMEBREW_INSTALLER_SHA256|https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh" \
+    "BUN_INSTALLER_SHA256|https://bun.sh/install"; do
+    name="${pin%%|*}"
+    sha="$(fetch_sha "${pin#*|}" "$TMP_DIR/$name")"
+    emit "${name}=${sha}"
+done
+
+# Pin Homebrew/install to an exact commit so upstream changes to HEAD cannot
+# break fresh macOS installs between weekly pin refreshes.
+homebrew_install_ref="${HOMEBREW_INSTALL_REF_OVERRIDE:-}"
+if [ -z "$homebrew_install_ref" ]; then
+    homebrew_install_ref="$(resolve_git_ref "HOMEBREW_INSTALL_REF" "Homebrew/install" "${HOMEBREW_INSTALL_REF:-}")"
+fi
+homebrew_installer_sha="$(fetch_sha "https://raw.githubusercontent.com/Homebrew/install/${homebrew_install_ref}/install.sh" "$TMP_DIR/HOMEBREW_INSTALLER_SHA256")"
+emit "HOMEBREW_INSTALL_REF=${homebrew_install_ref}" \
+    "HOMEBREW_INSTALLER_SHA256=${homebrew_installer_sha}"
+
+for pin in \
     "AZURE_CLI_APT_INSTALLER_SHA256|https://aka.ms/InstallAzureCLIDeb" \
     "GH_APT_KEYRING_SHA256|https://cli.github.com/packages/githubcli-archive-keyring.gpg"; do
     name="${pin%%|*}"

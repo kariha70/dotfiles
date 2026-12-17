@@ -120,16 +120,16 @@ Auto-detected via `/proc/version`. WSL-specific behavior:
 <details>
 <summary><strong>🍎 macOS</strong></summary>
 
-Uses Homebrew and a declarative `install/Brewfile` for most tools. GitHub Copilot CLI is installed through npm to avoid colliding with the AWS Copilot CLI preinstalled on GitHub runners. Requires `brew` — bootstrap exits with instructions if missing.
+Uses Homebrew and a declarative `install/Brewfile` for most tools. If `brew` is missing on Apple Silicon (`arm64`), `install/macos.sh` installs Homebrew from a commit-pinned, SHA256-verified installer script (Intel Macs require a preinstalled `/usr/local` Homebrew). GitHub Copilot CLI is installed through mise/npm to avoid colliding with the AWS Copilot CLI preinstalled on GitHub runners.
 
-- CLI tools come from Homebrew except GitHub Copilot CLI, which uses npm
-- Meslo Nerd Font via `font-meslo-lg-nerd-font` cask
-- Includes Ghostty, Zed, and VS Code Insiders casks
+- CLI tools come from Homebrew except GitHub Copilot CLI, which uses mise/npm
+- MesloLGS NF fonts are downloaded directly into `~/Library/Fonts` and SHA256-verified (`install/fonts.sh`)
+- Includes Ghostty, Zed, and VS Code Insiders casks (skip with `SKIP_MACOS_GUI_APPS=1`)
 - Optional system defaults automation:
   ```bash
   APPLY_MACOS_DEFAULTS=1 ./bootstrap.sh
   ```
-  Configures Finder (show extensions, path bar), Dock (autohide, smaller icons), keyboard (fast key repeat), screenshots (PNG to `~/Screenshots`), and more.
+  Configures Finder (show extensions, path bar), Dock (autohide, smaller icons), keyboard (fast key repeat, press-and-hold disabled globally), screenshots (PNG to `~/Screenshots`), and more.
 
 </details>
 
@@ -156,9 +156,11 @@ GNU Stow and Python 3.8+ are required for Unix configuration changes. The defaul
 | `ONLY_STOW=1` | Skip package and runtime installers. Stow and post-stow configuration still run |
 | `SKIP_<STEP>=1` | Skip a specific step (see full list below) |
 | `APPLY_MACOS_DEFAULTS=1` | Opt-in to macOS system preferences |
+| `DISABLE_MACOS_QUARANTINE=1` | Opt-in (with `APPLY_MACOS_DEFAULTS=1`): disable macOS download quarantine dialogs (`LSQuarantine`) |
 | `EXTRA_TOOLS="pkg1 pkg2"` | Additional apt or pacman packages to install |
 | `EXTRA_CONFLICT_FILES="path1"` | Extra files to back up before stowing |
 | `BREWFILE_PATH=/path` | Override the macOS Brewfile |
+| `SKIP_MACOS_GUI_APPS=1` | Skip macOS GUI app casks (`ghostty`, `visual-studio-code@insiders`, `zed`) |
 | `BREW_CLEANUP=1` | Remove unlisted Homebrew packages |
 | `UPGRADE_PACKAGES=1` | Also upgrade already-installed apt, Homebrew, and winget packages |
 | `GIT_FROM_PPA=1` | Ubuntu only: install Git from the [git-core PPA](https://launchpad.net/~git-core/+archive/ubuntu/ppa) |
@@ -318,7 +320,7 @@ bash scripts/bump-versions.sh
 | `MESLO_*_TTF_SHA256` | MesloLGS NF fonts (4 variants) |
 | `EZA_KEY_FINGERPRINT` | eza apt repo GPG key |
 | `GIT_CORE_PPA_KEY_FINGERPRINT` | git-core PPA GPG key (opt-in) |
-| `OHMYZSH_REF` / `ZSH_*_REF` / `POWERLEVEL10K*_REF` | Pinned git commits |
+| `HOMEBREW_INSTALL_REF` / `OHMYZSH_REF` / `ZSH_*_REF` / `POWERLEVEL10K*_REF` | Pinned git commits |
 
 </details>
 
@@ -351,6 +353,7 @@ dotfiles/
 │           ├── aliases-common.sh   # Non-conflicting aliases shared with omarchy/
 │           ├── functions.sh        # y, extract, web search, caching (shared with omarchy/)
 │           ├── ssh-theme.sh        # Interactive SSH OSC tint wrapper (shared with omarchy/)
+│           ├── homebrew.sh         # Static Homebrew PATH/fpath setup (bash + zsh)
 │           └── mise-activate.sh    # mise runtime activation (bash + zsh)
 │
 ├── zsh/                            # Zsh config (stowed → ~/)
