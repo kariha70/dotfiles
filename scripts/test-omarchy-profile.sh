@@ -80,7 +80,7 @@ run_bootstrap() {
 }
 
 snapshot() {
-    (cd "$TEST_HOME" && find . -mindepth 1 \( -type l -printf '%p -> %l\n' \) -o \( -type f -printf '%p\n' -exec cat {} \; \) | sort)
+    python3 -B "$SOURCE_ROOT/scripts/snapshot-home.py" "$TEST_HOME"
 }
 
 run_bootstrap

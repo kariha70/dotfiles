@@ -23,7 +23,7 @@ bootstrap() {
     DOTFILES_PROFILE="$profile" bash "$root/bootstrap.sh" "$@" >"$tmp/log" 2>&1 || { cat "$tmp/log" >&2; return 1; }
 }
 snapshot() {
-    (cd "$HOME" && find . -type l -printf '%p -> %l\n' -o -type f -exec sha256sum {} + | sort)
+    python3 -B "$root/scripts/snapshot-home.py" --hash "$HOME"
 }
 
 # Validation and preview must leave HOME intact.

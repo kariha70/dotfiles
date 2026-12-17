@@ -30,6 +30,7 @@ STOW_TARGETS=(
     ".config/shell/functions.sh|bash/.config/shell/functions.sh|../../dotfiles/bash/.config/shell/functions.sh"
     ".config/shell/aliases-common.sh|bash/.config/shell/aliases-common.sh|../../dotfiles/bash/.config/shell/aliases-common.sh"
     ".config/shell/ssh-theme.sh|bash/.config/shell/ssh-theme.sh|../../dotfiles/bash/.config/shell/ssh-theme.sh"
+    ".config/shell/homebrew.sh|bash/.config/shell/homebrew.sh|../../dotfiles/bash/.config/shell/homebrew.sh"
     ".config/shell/mise-activate.sh|bash/.config/shell/mise-activate.sh|../../dotfiles/bash/.config/shell/mise-activate.sh"
     ".gitconfig|git/.gitconfig|dotfiles/git/.gitconfig"
     ".config/git/dotfiles.gitconfig|git/.config/git/dotfiles.gitconfig|../../dotfiles/git/.config/git/dotfiles.gitconfig"
