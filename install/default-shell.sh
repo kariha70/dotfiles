@@ -22,7 +22,15 @@ if [ -r /etc/shells ] && ! grep -Fxq "$SHELL_PATH" /etc/shells; then
     fi
 fi
 
-if [ "${SHELL:-}" = "$SHELL_PATH" ]; then
+CURRENT_SHELL="${SHELL:-}"
+if is_macos && command -v dscl >/dev/null 2>&1; then
+    MACOS_USER_SHELL="$(dscl . -read "/Users/${USER:-$(id -un)}" UserShell 2>/dev/null | awk '{print $2}' || true)"
+    if [ -n "$MACOS_USER_SHELL" ]; then
+        CURRENT_SHELL="$MACOS_USER_SHELL"
+    fi
+fi
+
+if [ "$CURRENT_SHELL" = "$SHELL_PATH" ]; then
     echo "Zsh is already the default shell."
 else
     echo "Changing default shell to zsh..."

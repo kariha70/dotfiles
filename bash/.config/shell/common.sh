@@ -17,20 +17,40 @@ _dotfiles_shell_dir="$HOME/.config/shell"
 
 # --- PATH --------------------------------------------------------------------
 
-if [[ -d $HOME/.local/bin ]]; then
-    export PATH="$HOME/.local/bin:$PATH"
+# Load _dotfiles_prepend_path and static Homebrew setup when not already loaded
+# by ~/.zshrc (e.g., interactive bash, or zsh sourcing common.sh directly).
+if ! declare -f _dotfiles_prepend_path >/dev/null 2>&1; then
+    if [[ -f $_dotfiles_shell_dir/homebrew.sh ]]; then
+        # shellcheck source=bash/.config/shell/homebrew.sh
+        . "$_dotfiles_shell_dir/homebrew.sh"
+    else
+        _dotfiles_prepend_path() {
+            [[ -d $1 ]] || return 0
+            case ":$PATH:" in
+                *":$1:"*) ;;
+                *) export PATH="$1:$PATH" ;;
+            esac
+        }
+    fi
 fi
+if [[ -n ${HOMEBREW_PREFIX-} ]]; then
+    # Homebrew's rustup formula is keg-only, so its rustc/cargo/rustup proxies
+    # live under $HOMEBREW_PREFIX/opt/rustup/bin rather than ~/.cargo/bin.
+    _dotfiles_prepend_path "$HOMEBREW_PREFIX/opt/rustup/bin"
+fi
+
+_dotfiles_prepend_path "$HOME/.local/bin"
 
 if [[ -f $HOME/.cargo/env ]]; then
     # shellcheck source=/dev/null
     . "$HOME/.cargo/env"
-elif [[ -d $HOME/.cargo/bin ]]; then
-    export PATH="$HOME/.cargo/bin:$PATH"
+else
+    _dotfiles_prepend_path "$HOME/.cargo/bin"
 fi
 
 if [[ -d $HOME/.bun/bin ]]; then
     export BUN_INSTALL="$HOME/.bun"
-    export PATH="$BUN_INSTALL/bin:$PATH"
+    _dotfiles_prepend_path "$BUN_INSTALL/bin"
 fi
 
 # --- fzf ---------------------------------------------------------------------
@@ -100,9 +120,20 @@ if [[ $_dotfiles_shell == bash ]] && declare -F _dotfiles_lazy_bash_completion >
     command -v helm &>/dev/null && _dotfiles_lazy_bash_completion helm helm completion bash
     command -v gh &>/dev/null && _dotfiles_lazy_bash_completion gh gh completion -s bash
 elif declare -f _dotfiles_cached_completion >/dev/null 2>&1; then
-    command -v kubectl &>/dev/null && _dotfiles_cached_completion kubectl kubectl completion "$_dotfiles_shell"
-    command -v helm &>/dev/null && _dotfiles_cached_completion helm helm completion "$_dotfiles_shell"
-    command -v gh &>/dev/null && _dotfiles_cached_completion gh gh completion -s "$_dotfiles_shell"
+    # Skip generating cached zsh completions when compinit already registered
+    # them (e.g., from Homebrew's site-functions on fpath).
+    # shellcheck disable=SC2154 # _comps is populated by zsh compinit
+    if command -v kubectl &>/dev/null && { [[ $_dotfiles_shell != zsh ]] || [[ -z ${_comps[kubectl]-} ]]; }; then
+        _dotfiles_cached_completion kubectl kubectl completion "$_dotfiles_shell"
+    fi
+    # shellcheck disable=SC2154
+    if command -v helm &>/dev/null && { [[ $_dotfiles_shell != zsh ]] || [[ -z ${_comps[helm]-} ]]; }; then
+        _dotfiles_cached_completion helm helm completion "$_dotfiles_shell"
+    fi
+    # shellcheck disable=SC2154
+    if command -v gh &>/dev/null && { [[ $_dotfiles_shell != zsh ]] || [[ -z ${_comps[gh]-} ]]; }; then
+        _dotfiles_cached_completion gh gh completion -s "$_dotfiles_shell"
+    fi
 fi
 
 # mise: Node.js and Go runtimes (global defaults + per-project mise.toml)
@@ -164,4 +195,5 @@ if [[ -f $_dotfiles_shell_dir/local.sh ]]; then
     . "$_dotfiles_shell_dir/local.sh"
 fi
 
+unset -f _dotfiles_prepend_path
 unset _dotfiles_shell _dotfiles_shell_dir

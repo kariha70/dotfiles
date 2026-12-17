@@ -77,7 +77,7 @@ CONFLICT_FILES=(
     .bashrc .bash_aliases
     .config/shell/common.sh .config/shell/functions.sh
     .config/shell/aliases-common.sh .config/shell/ssh-theme.sh
-    .config/shell/mise-activate.sh
+    .config/shell/homebrew.sh .config/shell/mise-activate.sh
     .config/atuin/config.toml .config/ripgreprc
     .gitconfig .gitignore_global .config/git/dotfiles.gitconfig
     .vimrc .zshrc .zlogin .tmux.conf .config/nvim
@@ -128,6 +128,12 @@ run_step() {
                 OMARCHY_CONFIG) bash "$script" preview ;;
                 RUST) echo "Would check rustup and the active Rust toolchain." ;;
                 AZURE_CLI) echo "Would install azure-cli if az is missing." ;;
+                MACOS_DEFAULTS)
+                    if is_true "${APPLY_MACOS_DEFAULTS:-0}"; then
+                        echo "Would run $script (APPLY_MACOS_DEFAULTS=1)."
+                    else
+                        echo "Would skip $script (APPLY_MACOS_DEFAULTS not set)."
+                    fi ;;
                 *) echo "Would run $script" ;;
             esac
         else
@@ -205,8 +211,16 @@ fi
 
 echo "Bootstrapping dotfiles from $DOTFILES_DIR ($PROFILE profile)..."
 
+if (( ! DRY_RUN )) && is_macos; then
+    load_brew_shellenv || true
+fi
+
 for step in "${INSTALL_STEPS[@]}"; do
-    run_step "${step%%:*}" "${step#*:}"
+    step_name="${step%%:*}"
+    run_step "$step_name" "${step#*:}"
+    if (( ! DRY_RUN )) && is_macos && [ "$step_name" = "MACOS" ]; then
+        load_brew_shellenv || true
+    fi
 done
 
 # Shared VS Code Insiders user data directories (only when installed).
