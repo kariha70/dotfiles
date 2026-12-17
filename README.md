@@ -120,7 +120,7 @@ Auto-detected via `/proc/version`. WSL-specific behavior:
 <details>
 <summary><strong>🍎 macOS</strong></summary>
 
-Uses Homebrew and a declarative `install/Brewfile` for most tools. If `brew` is missing, `install/macos.sh` installs Homebrew from a commit-pinned, SHA256-verified installer script. GitHub Copilot CLI is installed through mise/npm to avoid colliding with the AWS Copilot CLI preinstalled on GitHub runners.
+Uses Homebrew and a declarative `install/Brewfile` for most tools. If `brew` is missing on Apple Silicon (`arm64`), `install/macos.sh` installs Homebrew from a commit-pinned, SHA256-verified installer script (Intel Macs require a preinstalled `/usr/local` Homebrew). GitHub Copilot CLI is installed through mise/npm to avoid colliding with the AWS Copilot CLI preinstalled on GitHub runners.
 
 - CLI tools come from Homebrew except GitHub Copilot CLI, which uses mise/npm
 - MesloLGS NF fonts are downloaded directly into `~/Library/Fonts` and SHA256-verified (`install/fonts.sh`)

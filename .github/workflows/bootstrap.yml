@@ -122,6 +122,7 @@ jobs:
             done
             [[ "$(whence -p git)" == "$(brew --prefix)/bin/git" ]]
             [[ "$(whence -p bash)" == "$(brew --prefix)/bin/bash" ]]
+            [[ "$(whence -p copilot)" == "$(cd "$HOME" && mise which --tool npm:@github/copilot copilot)" ]]
             print -l $fpath | grep -Fq "$(brew --prefix)/share/zsh/site-functions"
           ' </dev/null
           echo "All macOS tool and shell checks passed."

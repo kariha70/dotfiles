@@ -25,7 +25,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 backup_docker_kubectl() {
-    local target brew_prefix
+    local target brew_prefix tmp_backup
     brew_prefix="$(brew --prefix 2>/dev/null || true)"
     # Only Intel Homebrew (/usr/local) collides with Docker Desktop's /usr/local/bin/kubectl.
     if [ "$brew_prefix" != "/usr/local" ]; then
@@ -35,12 +35,12 @@ backup_docker_kubectl() {
         target="$(readlink "$KUBECTL_PATH")"
         case "$target" in
             *"/Applications/Docker.app/Contents/Resources/bin/kubectl")
-                KUBECTL_BACKUP="$(mktemp "${TMPDIR:-/tmp}/kubectl.docker.XXXXXX")"
-                if mv "$KUBECTL_PATH" "$KUBECTL_BACKUP"; then
+                tmp_backup="$(mktemp "${TMPDIR:-/tmp}/kubectl.docker.XXXXXX")"
+                if mv "$KUBECTL_PATH" "$tmp_backup"; then
+                    KUBECTL_BACKUP="$tmp_backup"
                     echo "Temporarily moved Docker-managed kubectl symlink from $KUBECTL_PATH."
                 else
-                    rm -f "$KUBECTL_BACKUP"
-                    KUBECTL_BACKUP=""
+                    rm -f "$tmp_backup"
                     echo "Could not move existing $KUBECTL_PATH; continuing without automatic kubectl conflict recovery."
                 fi
                 ;;
@@ -53,12 +53,19 @@ restore_docker_kubectl() {
     if [ -z "$backup" ]; then
         return 0
     fi
-    KUBECTL_BACKUP=""
 
-    if [ -e "$KUBECTL_PATH" ]; then
+    if [ ! -L "$backup" ]; then
         rm -f "$backup"
+        KUBECTL_BACKUP=""
+        return 0
+    fi
+
+    if [ -e "$KUBECTL_PATH" ] || [ -L "$KUBECTL_PATH" ]; then
+        rm -f "$backup"
+        KUBECTL_BACKUP=""
         echo "Keeping Homebrew kubectl symlink at $KUBECTL_PATH."
     elif mv "$backup" "$KUBECTL_PATH"; then
+        KUBECTL_BACKUP=""
         echo "Restored existing Docker kubectl symlink at $KUBECTL_PATH."
     else
         echo "Could not restore Docker kubectl symlink; backup remains at $backup."
@@ -79,6 +86,12 @@ install_homebrew_if_missing() {
     fi
 
     source_versions "$SCRIPT_DIR"
+
+    if [ -z "${HOMEBREW_INSTALLER_URL:-}" ] && [ "$(get_arch)" != "arm64" ]; then
+        echo "Automatic Homebrew installation is only supported on Apple Silicon (arm64) Macs." >&2
+        echo "On Intel Macs, install Homebrew manually into /usr/local (or set HOMEBREW_INSTALLER_URL and HOMEBREW_INSTALLER_SHA256) and rerun ./bootstrap.sh." >&2
+        exit 1
+    fi
 
     installer_ref="${HOMEBREW_INSTALL_REF:-}"
     if [ -z "${HOMEBREW_INSTALLER_URL:-}" ] && [ -z "$installer_ref" ]; then
@@ -101,10 +114,10 @@ install_homebrew_if_missing() {
     echo "Homebrew not found. Installing Homebrew..."
     download_and_verify "$installer_url" "$HOMEBREW_INSTALLER_TMP" "$installer_sha" "Homebrew installer"
 
-    if [ -t 0 ]; then
-        /bin/bash "$HOMEBREW_INSTALLER_TMP"
-    else
+    if [ ! -t 0 ] && [ -z "${INTERACTIVE:-}" ]; then
         NONINTERACTIVE=1 /bin/bash "$HOMEBREW_INSTALLER_TMP"
+    else
+        /bin/bash "$HOMEBREW_INSTALLER_TMP"
     fi
     rm -f "$HOMEBREW_INSTALLER_TMP"
     HOMEBREW_INSTALLER_TMP=""

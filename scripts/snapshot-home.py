@@ -24,8 +24,9 @@ def snapshot(root: str, hash_files: bool) -> list[str]:
                     digest = hashlib.sha256(raw).hexdigest()
                     entries.append(f"{digest}  {rel}\n")
                 else:
-                    text = raw.decode("utf-8", errors="replace")
-                    entries.append(f"{rel}\n{text}\n")
+                    # repr(bytes) is lossless for arbitrary bytes and trailing
+                    # newlines, and ends with a closing quote before `\n`.
+                    entries.append(f"{rel} {raw!r}\n")
     return sorted(entries)
 
 

@@ -103,7 +103,7 @@ Since WSL runs inside a Windows terminal, install fonts on the **Windows side**.
 
 ## macOS
 
-Uses **Homebrew** and a declarative `install/Brewfile` for most tools. If `brew` is missing, `install/macos.sh` installs Homebrew from a commit-pinned, SHA256-verified installer script.
+Uses **Homebrew** and a declarative `install/Brewfile` for most tools. If `brew` is missing on Apple Silicon (`arm64`), `install/macos.sh` installs Homebrew from a commit-pinned, SHA256-verified installer script (on Intel Macs, install Homebrew manually into `/usr/local` first).
 
 - All CLI tools come from Homebrew except GitHub Copilot CLI, which mise installs from npm (to avoid colliding with the AWS Copilot CLI preinstalled on GitHub runners)
 - **MesloLGS NF** fonts are downloaded directly into `~/Library/Fonts` and SHA256-verified by `install/fonts.sh`
