@@ -9,9 +9,11 @@ Customize the bootstrap behavior with environment variables, skip flags, and loc
 | `ONLY_STOW=1` | Skip package and runtime installers. Stow and post-stow configuration still run |
 | `SKIP_<STEP>=1` | Skip a specific step (see [full list below](#skip-flags)) |
 | `APPLY_MACOS_DEFAULTS=1` | Opt-in to macOS system preferences automation |
+| `DISABLE_MACOS_QUARANTINE=1` | Opt-in (with `APPLY_MACOS_DEFAULTS=1`): disable macOS download quarantine dialogs (`LSQuarantine`) |
 | `EXTRA_TOOLS="pkg1 pkg2"` | Additional apt or pacman packages to install alongside defaults |
 | `EXTRA_CONFLICT_FILES="path1"` | Extra files to back up before stowing |
 | `BREWFILE_PATH=/path` | Override the macOS Brewfile location |
+| `SKIP_MACOS_GUI_APPS=1` | Skip macOS GUI app casks (`ghostty`, `visual-studio-code@insiders`, `zed`) |
 | `BREW_CLEANUP=1` | Remove unlisted Homebrew packages after install |
 | `UPGRADE_PACKAGES=1` | Also upgrade already-installed apt, Homebrew, and winget packages (pinned tools always upgrade to their pin) |
 | `GIT_FROM_PPA=1` | Ubuntu only: install Git from the git-core PPA instead of the distro package |

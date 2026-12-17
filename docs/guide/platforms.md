@@ -103,11 +103,12 @@ Since WSL runs inside a Windows terminal, install fonts on the **Windows side**.
 
 ## macOS
 
-Uses **Homebrew** and a declarative `install/Brewfile` for all tools. Bootstrap exits with instructions if `brew` is not found.
+Uses **Homebrew** and a declarative `install/Brewfile` for most tools. If `brew` is missing, `install/macos.sh` installs Homebrew from a commit-pinned, SHA256-verified installer script.
 
-- All CLI tools come from Homebrew — no manual downloads needed
-- **Meslo Nerd Font** installed via `font-meslo-lg-nerd-font` cask
-- Includes **Ghostty**, **Zed**, and **VS Code Insiders** casks
+- All CLI tools come from Homebrew except GitHub Copilot CLI, which mise installs from npm (to avoid colliding with the AWS Copilot CLI preinstalled on GitHub runners)
+- **MesloLGS NF** fonts are downloaded directly into `~/Library/Fonts` and SHA256-verified by `install/fonts.sh`
+- Includes **Ghostty**, **Zed**, and **VS Code Insiders** casks (set `SKIP_MACOS_GUI_APPS=1` to skip GUI apps on headless/CI machines)
+- Shell startup loads Homebrew's `PATH`, `fpath` (`site-functions`), and keg-only `rustup` binaries without spawning `brew shellenv`
 - Optional system defaults automation:
 
 ```bash
@@ -120,10 +121,11 @@ When `APPLY_MACOS_DEFAULTS=1` is set, bootstrap configures:
 
 | Area | What changes |
 |------|-------------|
-| **Finder** | Show file extensions, show path bar |
-| **Dock** | Autohide enabled, smaller icons |
-| **Keyboard** | Fast key repeat rate |
-| **Screenshots** | PNG format, saved to `~/Screenshots` |
+| **Finder** | Show hidden files, file extensions, status bar, path bar, list view |
+| **Dock** | Autohide enabled, smaller icons, scale minimize |
+| **Keyboard** | Fast key repeat rate, press-and-hold accent picker disabled globally |
+| **Screenshots** | PNG format, no shadow, saved to `~/Screenshots` |
+| **Safari** | Full URL + Develop menu (skipped softly without Full Disk Access) |
 
 ::: warning
 macOS defaults require a logout or restart to take full effect.
