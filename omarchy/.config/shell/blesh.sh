@@ -52,7 +52,7 @@ if [[ -n ${BLE_VERSION-} ]] && declare -F starship_precmd >/dev/null; then
             fi
             unset _dotfiles_tmp
         fi
-        if [[ -s $_dotfiles_starship_cache ]]; then
+        if [[ -s $_dotfiles_starship_cache && ! $_dotfiles_starship_bin -nt $_dotfiles_starship_cache && ! $_dotfiles_starship_bin -ot $_dotfiles_starship_cache ]]; then
             _dotfiles_pc=()
             for _dotfiles_cmd in ${STARSHIP_PROMPT_COMMAND:+"$STARSHIP_PROMPT_COMMAND"} "${PROMPT_COMMAND[@]}"; do
                 [[ $_dotfiles_cmd == starship_precmd ]] || _dotfiles_pc+=("$_dotfiles_cmd")

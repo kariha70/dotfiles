@@ -26,8 +26,8 @@ fi
 # --- Shell options & history -------------------------------------------------
 
 HISTFILE="${HISTFILE:-$HOME/.zsh_history}"
-HISTSIZE=50000
-SAVEHIST=10000
+(( ${HISTSIZE:-0} < 50000 )) && HISTSIZE=50000
+(( ${SAVEHIST:-0} < 10000 )) && SAVEHIST=10000
 
 setopt auto_cd auto_pushd pushd_ignore_dups pushd_minus
 setopt extended_history hist_expire_dups_first hist_ignore_dups hist_ignore_space hist_verify share_history
@@ -49,7 +49,7 @@ bindkey '^[[1;3D' backward-word         # Option+Left
 bindkey '^[[Z' reverse-menu-complete    # Shift+Tab
 bindkey '^U' backward-kill-line         # Ctrl+U
 
-# --- Completion (daily compaudit, cached bytecode dump) ----------------------
+# --- Completion (audited compinit with cached text dump) ---------------------
 
 zstyle ':completion:*' menu select
 zstyle ':completion:*' matcher-list 'm:{[:lower:][:upper:]}={[:upper:][:lower:]}' 'r:|=*' 'l:|=* r:|=*'
@@ -61,18 +61,10 @@ zstyle ':completion:*' cache-path "${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompcach
 _dotfiles_zcompdump="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompdump-${ZSH_VERSION}"
 [[ -d "${_dotfiles_zcompdump:h}" ]] || mkdir -p "${_dotfiles_zcompdump:h}"
 autoload -Uz compinit
-# Re-run full compinit -i (including compaudit security checks) once per day;
-# reuse the compiled dump with -C in between.
-_dotfiles_zcompdump_fresh=( "$_dotfiles_zcompdump"(Nmh-24) )
-if (( ${#_dotfiles_zcompdump_fresh} )); then
-  compinit -C -d "$_dotfiles_zcompdump"
-else
-  compinit -i -d "$_dotfiles_zcompdump"
-  if [[ -s "$_dotfiles_zcompdump" && ( ! -s "${_dotfiles_zcompdump}.zwc" || "$_dotfiles_zcompdump" -nt "${_dotfiles_zcompdump}.zwc" ) ]]; then
-    zcompile "$_dotfiles_zcompdump" 2>/dev/null || true
-  fi
-fi
-unset _dotfiles_zcompdump _dotfiles_zcompdump_fresh
+# Always audit completion directory permissions (-i) while reusing the cached
+# text dump whenever fpath has not changed.
+compinit -i -d "$_dotfiles_zcompdump"
+unset _dotfiles_zcompdump
 
 # --- Theme & plugins ---------------------------------------------------------
 

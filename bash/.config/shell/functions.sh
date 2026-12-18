@@ -31,9 +31,6 @@ _dotfiles_cached_completion() {
         if "$@" >"$tmp" 2>/dev/null && [[ -s $tmp ]]; then
             touch -r "$bin" "$tmp" 2>/dev/null || true
             mv -f "$tmp" "$cache"
-            if [[ $shell == zsh ]]; then
-                zcompile "$cache" 2>/dev/null || true
-            fi
         else
             rm -f "$tmp"
             return 0
@@ -120,8 +117,9 @@ web_search() {
     query="$(jq -rn --arg q "$*" '$q | @uri')"
     case "$engine" in
         google) url="https://www.google.com/search?q=$query" ;;
-        ddg) url="https://duckduckgo.com/?q=$query" ;;
+        ddg | duckduckgo) url="https://duckduckgo.com/?q=$query" ;;
         github) url="https://github.com/search?q=$query" ;;
+        youtube) url="https://www.youtube.com/results?search_query=$query" ;;
         *)
             echo "web_search: unknown engine '$engine'" >&2
             return 1

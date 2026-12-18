@@ -3,8 +3,8 @@
 #
 # Defaults to fast shims mode (0 ms startup, zero subprocesses): puts mise's
 # shims directory on PATH so global defaults and per-project mise.toml versions
-# resolve automatically, plus a lightweight `mise` wrapper so `mise shell`,
-# `mise sh`, and `mise deactivate` still update the current shell.
+# resolve automatically, plus a lightweight `mise` wrapper that initializes
+# shell integration on demand for `mise shell` / `mise sh` / `mise deactivate`.
 #
 # Set DOTFILES_MISE_MODE=activate to run full `mise activate` on startup
 # (needed only if projects rely on mise.toml [env] hooks updating on every cd).
@@ -48,15 +48,16 @@ if [ -n "$MISE_BIN" ]; then
         fi
         unset _dotfiles_mise_shims
 
-        # Preserve `mise shell` / `mise sh` / `mise deactivate` in shims mode.
+        # Keep the resolved binary path (works even if mise was found via the
+        # Homebrew fallback and is not on PATH) and lazily activate mise on
+        # demand when `mise shell` / `mise sh` is invoked.
+        _DOTFILES_MISE_BIN="$MISE_BIN"
         mise() {
-            local mise_bin="" cmd="${1:-}"
-            if [ -x "$HOME/.local/bin/mise" ]; then
-                mise_bin="$HOME/.local/bin/mise"
-            else
-                mise_bin="$(command -v mise 2>/dev/null || true)"
+            local mise_bin="${_DOTFILES_MISE_BIN:-}" cmd="${1:-}" shell_name="" out=""
+            if [ -z "$mise_bin" ] || [ ! -x "$mise_bin" ]; then
+                echo "mise: executable not found" >&2
+                return 127
             fi
-            [ -n "$mise_bin" ] || return 127
             if [ "$#" -eq 0 ]; then
                 command "$mise_bin"
                 return
@@ -67,7 +68,22 @@ if [ -n "$MISE_BIN" ]; then
                     case " $* " in
                         *" -h "*|*" --help "*) ;;
                         *)
-                            eval "$(command "$mise_bin" "$cmd" "$@")"
+                            if [ "$cmd" = "deactivate" ] && [ -z "${MISE_SHELL:-}" ]; then
+                                return 0
+                            fi
+                            if [ -z "${MISE_SHELL:-}" ]; then
+                                if [ -n "${ZSH_VERSION:-}" ]; then
+                                    shell_name="zsh"
+                                elif [ -n "${BASH_VERSION:-}" ]; then
+                                    shell_name="bash"
+                                fi
+                                if [ -n "$shell_name" ]; then
+                                    out="$(command "$mise_bin" activate "$shell_name")" || return $?
+                                    [ -n "$out" ] && eval "$out"
+                                fi
+                            fi
+                            out="$(command "$mise_bin" "$cmd" "$@")" || return $?
+                            [ -n "$out" ] && eval "$out"
                             return $?
                             ;;
                     esac

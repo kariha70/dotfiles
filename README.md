@@ -70,8 +70,8 @@ Restart your shell and you're done. ✨
 | **Shell** | Standalone Zsh (direct plugins, no OMZ overhead) | PowerShell 7+ |
 | **Prompt** | Powerlevel10k | Starship |
 | **History** | Atuin (synced, searchable) | Atuin + PSReadLine |
-| **Completions** | Daily-audited `compinit`, Homebrew `site-functions`, cached `kubectl`/`helm`/`gh` | PSFzf, Terminal-Icons |
-| **Plugins** | autosuggestions, syntax-highlighting, cached `fzf`, shared `extract`/`web_search` | PSFzf, Terminal-Icons |
+| **Completions** | Audited `compinit`, Homebrew `site-functions`, cached `kubectl`/`helm`/`gh` | PSFzf, Terminal-Icons |
+| **Plugins** | autosuggestions, syntax-highlighting, cached `fzf`, curated Git aliases & `extract`/`web_search` | PSFzf, Terminal-Icons |
 | **Module loading** | mise shims (0 ms startup; `DOTFILES_MISE_MODE=activate` opt-in) | Modules deferred to first idle |
 
 ## 🖥️ Platform Details
@@ -358,7 +358,7 @@ dotfiles/
 │           └── mise-activate.sh    # mise runtime activation (bash + zsh)
 │
 ├── zsh/                            # Zsh config (stowed → ~/)
-│   ├── .zshrc                      # Standalone Zsh: Powerlevel10k, plugins, daily compinit
+│   ├── .zshrc                      # Standalone Zsh: Powerlevel10k, plugins, audited compinit
 │   └── .zlogin
 │
 ├── git/                            # Git config (stowed → ~/)

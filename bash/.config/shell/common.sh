@@ -100,11 +100,32 @@ fi
 # --- Tool hooks and completions ----------------------------------------------
 
 if command -v fzf &>/dev/null; then
+    _dotfiles_fzf_loaded=0
     if declare -f _dotfiles_cached_completion >/dev/null 2>&1; then
         _dotfiles_cached_completion fzf-init fzf "--$_dotfiles_shell"
-    else
-        eval "$(fzf "--$_dotfiles_shell" 2>/dev/null)" || true
+        [[ -s "${XDG_CACHE_HOME:-$HOME/.cache}/shell/fzf-init.$_dotfiles_shell" ]] && _dotfiles_fzf_loaded=1
+    elif _dotfiles_fzf_out="$(fzf "--$_dotfiles_shell" 2>/dev/null)" && [[ -n $_dotfiles_fzf_out ]]; then
+        eval "$_dotfiles_fzf_out" || true
+        _dotfiles_fzf_loaded=1
     fi
+    unset _dotfiles_fzf_out
+    # Fall back to packaged scripts when an older distro fzf (< 0.48) lacks --zsh/--bash.
+    if [[ $_dotfiles_fzf_loaded -eq 0 ]]; then
+        for _dotfiles_fzf_dir in \
+            "${HOMEBREW_PREFIX:+${HOMEBREW_PREFIX}/opt/fzf/shell}" \
+            /usr/share/doc/fzf/examples \
+            /usr/share/fzf \
+            "$HOME/.fzf/shell"; do
+            [[ -n $_dotfiles_fzf_dir && -d $_dotfiles_fzf_dir ]] || continue
+            # shellcheck source=/dev/null
+            [[ -r "$_dotfiles_fzf_dir/completion.$_dotfiles_shell" ]] && . "$_dotfiles_fzf_dir/completion.$_dotfiles_shell"
+            # shellcheck source=/dev/null
+            [[ -r "$_dotfiles_fzf_dir/key-bindings.$_dotfiles_shell" ]] && . "$_dotfiles_fzf_dir/key-bindings.$_dotfiles_shell"
+            break
+        done
+        unset _dotfiles_fzf_dir
+    fi
+    unset _dotfiles_fzf_loaded
 fi
 
 if command -v direnv &>/dev/null; then
