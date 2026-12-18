@@ -99,6 +99,14 @@ fi
 
 # --- Tool hooks and completions ----------------------------------------------
 
+if command -v fzf &>/dev/null; then
+    if declare -f _dotfiles_cached_completion >/dev/null 2>&1; then
+        _dotfiles_cached_completion fzf-init fzf "--$_dotfiles_shell"
+    else
+        eval "$(fzf "--$_dotfiles_shell" 2>/dev/null)" || true
+    fi
+fi
+
 if command -v direnv &>/dev/null; then
     if declare -f _dotfiles_cached_completion >/dev/null 2>&1; then
         _dotfiles_cached_completion direnv-hook direnv hook "$_dotfiles_shell"
@@ -182,6 +190,31 @@ if [[ -f $HOME/.atuin/bin/env ]]; then
     . "$HOME/.atuin/bin/env"
 fi
 if command -v atuin &>/dev/null; then
+    # Pre-generate an RFC 9562 UUIDv7 session ID in-process (Zsh / Bash 5+) to
+    # skip forking `atuin uuid` (~7 ms) on every shell launch.
+    if [[ -z ${ATUIN_SESSION-} || ${ATUIN_SHLVL-} != "$SHLVL" ]]; then
+        _dotfiles_ms=""
+        if [[ -n ${ZSH_VERSION-} ]]; then
+            zmodload -F zsh/datetime p:EPOCHREALTIME 2>/dev/null || true
+        fi
+        if [[ -n ${EPOCHREALTIME-} ]]; then
+            _dotfiles_ms="${EPOCHREALTIME/./}"
+            _dotfiles_ms="${_dotfiles_ms:0:13}"
+        fi
+        if [[ $_dotfiles_ms =~ ^[0-9]{13}$ ]]; then
+            printf -v ATUIN_SESSION '%08x%04x7%03x%04x%04x%04x%04x' \
+                "$(( _dotfiles_ms >> 16 ))" \
+                "$(( _dotfiles_ms & 0xffff ))" \
+                "$(( RANDOM & 0x0fff ))" \
+                "$(( (RANDOM & 0x3fff) | 0x8000 ))" \
+                "$(( ((RANDOM & 0xff) << 8) | (RANDOM & 0xff) ))" \
+                "$(( ((RANDOM & 0xff) << 8) | (RANDOM & 0xff) ))" \
+                "$(( ((RANDOM & 0xff) << 8) | (RANDOM & 0xff) ))"
+            export ATUIN_SESSION
+            export ATUIN_SHLVL="$SHLVL"
+        fi
+        unset _dotfiles_ms
+    fi
     if [[ -n ${ATUIN_NOBIND+x} ]] || ! declare -f _dotfiles_cached_completion >/dev/null 2>&1; then
         eval "$(atuin init "$_dotfiles_shell")" || true
     else
