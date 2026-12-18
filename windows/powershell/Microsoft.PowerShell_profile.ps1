@@ -132,16 +132,16 @@ function _Get-CachedInit {
     $cacheFile = Join-Path -Path $_shellCacheDir -ChildPath "$Name.ps1"
     $tmpFile = "$cacheFile.tmp"
     $binPath = if ($BinaryName) { Resolve-CmdPath -Name $BinaryName } else { $null }
-    $binMtime = if ($binPath) { (Get-Item -LiteralPath $binPath).LastWriteTimeUtc } else { $null }
+    $binMtime = if ($binPath) { [System.IO.File]::GetLastWriteTimeUtc($binPath) } else { $null }
 
-    if (-not (Test-Path -LiteralPath $cacheFile)) {
+    if (-not [System.IO.File]::Exists($cacheFile)) {
         $needsRefresh = $true
     }
     elseif ($null -ne $binMtime) {
-        $needsRefresh = (Get-Item -LiteralPath $cacheFile).LastWriteTimeUtc -ne $binMtime
+        $needsRefresh = [System.IO.File]::GetLastWriteTimeUtc($cacheFile) -ne $binMtime
     }
     else {
-        $needsRefresh = (Get-Item -LiteralPath $cacheFile).LastWriteTime -lt $_cacheMaxAge
+        $needsRefresh = [System.IO.File]::GetLastWriteTime($cacheFile) -lt $_cacheMaxAge
     }
 
     if ($needsRefresh) {
