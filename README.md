@@ -67,12 +67,12 @@ Restart your shell and you're done. ✨
 
 | | Linux / macOS | Windows |
 |---|---|---|
-| **Shell** | Zsh + Oh My Zsh | PowerShell 7+ |
+| **Shell** | Standalone Zsh (direct plugins, no OMZ overhead) | PowerShell 7+ |
 | **Prompt** | Powerlevel10k | Starship |
 | **History** | Atuin (synced, searchable) | Atuin + PSReadLine |
-| **Completions** | kubectl, helm, gh (cached daily) | PSFzf, Terminal-Icons |
-| **Plugins** | autosuggestions, syntax-highlighting, fzf, web-search, extract | PSFzf, Terminal-Icons |
-| **Module loading** | mise activation (no Node.js startup cost) | Modules deferred to first idle |
+| **Completions** | Audited `compinit`, Homebrew `site-functions`, cached `kubectl`/`helm`/`gh` | PSFzf, Terminal-Icons |
+| **Plugins** | autosuggestions, syntax-highlighting, cached `fzf`, curated Git aliases & `extract`/`web_search` | PSFzf, Terminal-Icons |
+| **Module loading** | mise shims (0 ms startup; `DOTFILES_MISE_MODE=activate` opt-in) | Modules deferred to first idle |
 
 ## 🖥️ Platform Details
 
@@ -170,6 +170,7 @@ GNU Stow and Python 3.8+ are required for Unix configuration changes. The defaul
 | `OMARCHY_DEV_ENVS="go bun"` | Omarchy development runtimes. Existing global mise versions are respected. Use `""` for none |
 | `OMARCHY_AI_CLIS="claude codex copilot"` | Omarchy: AI coding CLIs installed with `omarchy install ai cli` (`""` for none) |
 | `AUTO_INSTALL_STOW=0` | Disable automatic `stow` installation when `stow` is missing during stow step |
+| `DOTFILES_MISE_MODE=shims\|activate` | Default `shims` (0 ms shell startup); set `activate` to run full `mise activate` for automatic per-directory `[env]` hooks |
 | `SSH_THEME_ENABLED=0` | Disable temporary OSC 10/11/12 terminal tinting during interactive `ssh` sessions (`SSH_THEME_FOREGROUND`, `SSH_THEME_BACKGROUND`, `SSH_THEME_CURSOR` override `#RRGGBB` colors) |
 
 <details>
@@ -320,7 +321,7 @@ bash scripts/bump-versions.sh
 | `MESLO_*_TTF_SHA256` | MesloLGS NF fonts (4 variants) |
 | `EZA_KEY_FINGERPRINT` | eza apt repo GPG key |
 | `GIT_CORE_PPA_KEY_FINGERPRINT` | git-core PPA GPG key (opt-in) |
-| `HOMEBREW_INSTALL_REF` / `OHMYZSH_REF` / `ZSH_*_REF` / `POWERLEVEL10K*_REF` | Pinned git commits |
+| `HOMEBREW_INSTALL_REF` / `ZSH_*_REF` / `POWERLEVEL10K*_REF` | Pinned git commits |
 
 </details>
 
@@ -357,7 +358,7 @@ dotfiles/
 │           └── mise-activate.sh    # mise runtime activation (bash + zsh)
 │
 ├── zsh/                            # Zsh config (stowed → ~/)
-│   ├── .zshrc                      # Oh My Zsh, Powerlevel10k, plugins
+│   ├── .zshrc                      # Standalone Zsh: Powerlevel10k, plugins, audited compinit
 │   └── .zlogin
 │
 ├── git/                            # Git config (stowed → ~/)

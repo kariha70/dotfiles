@@ -28,7 +28,7 @@ INSTALL_STEPS=(
     GIT_PPA:git-ppa               # opt-in Git from ppa:git-core/ppa (GIT_FROM_PPA=1)
     GH:gh                         # GitHub CLI from GitHub's apt repository
     SSH:ssh                       # SSH server (native Linux)
-    OHMYZSH:ohmyzsh               # Oh My Zsh, plugins, Powerlevel10k
+    OHMYZSH:ohmyzsh               # Standalone Zsh plugins and Powerlevel10k
     FONTS:fonts                   # MesloLGS NF
     MISE:mise                     # mise with Node.js, Go, and global npm CLIs
     BUN:bun

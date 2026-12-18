@@ -122,7 +122,8 @@ jobs:
             done
             [[ "$(whence -p git)" == "$(brew --prefix)/bin/git" ]]
             [[ "$(whence -p bash)" == "$(brew --prefix)/bin/bash" ]]
-            [[ "$(whence -p copilot)" == "$(cd "$HOME" && mise which --tool npm:@github/copilot copilot)" ]]
+            copilot_bin="$(whence -p copilot)"
+            [[ "$copilot_bin" == "$HOME/.local/share/mise/shims/copilot" || "$copilot_bin" == "$(cd "$HOME" && mise which --tool npm:@github/copilot copilot)" ]]
             print -l $fpath | grep -Fq "$(brew --prefix)/share/zsh/site-functions"
           ' </dev/null
           echo "All macOS tool and shell checks passed."

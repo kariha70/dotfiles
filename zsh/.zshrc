@@ -12,7 +12,7 @@ if [[ "${POWERLEVEL9K_INSTANT_PROMPT:-}" != off && -r "${XDG_CACHE_HOME:-$HOME/.
   source "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh"
 fi
 
-# .zshrc
+# .zshrc — standalone Zsh setup (direct Powerlevel10k + plugins, no Oh My Zsh runtime)
 
 # Deduplicate PATH and FPATH entries across nested shells and tmux panes.
 typeset -U path fpath
@@ -23,44 +23,78 @@ if [[ -f "$HOME/.config/shell/homebrew.sh" ]]; then
   . "$HOME/.config/shell/homebrew.sh"
 fi
 
-# Path to your oh-my-zsh installation.
-export ZSH="$HOME/.oh-my-zsh"
+# --- Shell options & history -------------------------------------------------
 
-# install/ohmyzsh.sh pins Oh My Zsh to an exact detached commit; disable
-# Oh My Zsh's own auto-updater.
-zstyle ':omz:update' mode disabled
+HISTFILE="${HISTFILE:-$HOME/.zsh_history}"
+(( ${HISTSIZE:-0} < 50000 )) && HISTSIZE=50000
+(( ${SAVEHIST:-0} < 10000 )) && SAVEHIST=10000
 
-# Set name of the theme to load --- if set to "random", it will
-# load a random theme each time oh-my-zsh is loaded, in which case,
-# to know which specific one was loaded, run: echo $RANDOM_THEME
-# See https://github.com/ohmyzsh/ohmyzsh/wiki/Themes
-ZSH_THEME="powerlevel10k/powerlevel10k"
+setopt auto_cd auto_pushd pushd_ignore_dups pushd_minus
+setopt extended_history hist_expire_dups_first hist_ignore_dups hist_ignore_space hist_verify share_history
+setopt auto_menu complete_in_word always_to_end interactive_comments
+unsetopt menu_complete flow_control
 
-# Which plugins would you like to load?
-# Standard plugins can be found in $ZSH/plugins/
-# Custom plugins may be added to $ZSH_CUSTOM/plugins/
-# Example format: plugins=(rails git textmate ruby lighthouse)
-# Add wisely, as too many plugins slow down shell startup.
-# Keep zsh-syntax-highlighting last so it wraps ZLE widgets added by earlier plugins.
-plugins=(
-    git
-    fzf
-    web-search
-    extract
-    zsh-autosuggestions
-    zsh-syntax-highlighting
-)
+# --- Key bindings ------------------------------------------------------------
 
-source $ZSH/oh-my-zsh.sh
+bindkey -e
+bindkey '^[[H' beginning-of-line        # Home
+bindkey '^[[F' end-of-line              # End
+bindkey '^[OH' beginning-of-line        # Home (application mode)
+bindkey '^[OF' end-of-line              # End (application mode)
+bindkey '^[[3~' delete-char             # Delete
+bindkey '^[[1;5C' forward-word          # Ctrl+Right
+bindkey '^[[1;5D' backward-word         # Ctrl+Left
+bindkey '^[[1;3C' forward-word          # Option+Right
+bindkey '^[[1;3D' backward-word         # Option+Left
+bindkey '^[[Z' reverse-menu-complete    # Shift+Tab
+bindkey '^U' backward-kill-line         # Ctrl+U
 
+# --- Completion (audited compinit with cached text dump) ---------------------
+
+zstyle ':completion:*' menu select
+zstyle ':completion:*' matcher-list 'm:{[:lower:][:upper:]}={[:upper:][:lower:]}' 'r:|=*' 'l:|=* r:|=*'
+zstyle ':completion:*' special-dirs true
+zstyle ':completion:*' use-cache yes
+zstyle ':completion:*' cache-path "${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompcache"
+[[ -n ${LS_COLORS-} ]] && zstyle ':completion:*' list-colors "${(s.:.)LS_COLORS}"
+
+_dotfiles_zcompdump="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompdump-${ZSH_VERSION}"
+[[ -d "${_dotfiles_zcompdump:h}" ]] || mkdir -p "${_dotfiles_zcompdump:h}"
+autoload -Uz compinit
+# Always audit completion directory permissions (-i) while reusing the cached
+# text dump whenever fpath has not changed.
+compinit -i -d "$_dotfiles_zcompdump"
+unset _dotfiles_zcompdump
+
+# --- Theme & plugins ---------------------------------------------------------
+
+# Locate standalone repos in ~/.local/share/zsh, falling back to legacy
+# ~/.oh-my-zsh/custom so existing machines keep working before re-running bootstrap.
+_dotfiles_zsh_source() {
+  local rel="$1" base
+  for base in "${ZSH_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/zsh}" "${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}"; do
+    if [[ -r "$base/$rel" ]]; then
+      source "$base/$rel"
+      return 0
+    fi
+  done
+}
+
+_dotfiles_zsh_source "themes/powerlevel10k/powerlevel10k.zsh-theme"
 # To customize prompt, run `p10k configure` or edit ~/.p10k.zsh.
 [[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
 
+_dotfiles_zsh_source "plugins/zsh-autosuggestions/zsh-autosuggestions.zsh"
+
 # Everything zsh shares with bash: PATH, fzf, tool hooks, completions,
-# aliases (~/.bash_aliases), and functions. Sourced after Oh My Zsh so the
-# aliases win over its git plugin's and completions find compinit loaded.
-if [ -f "$HOME/.config/shell/common.sh" ]; then
-    . "$HOME/.config/shell/common.sh"
+# aliases (~/.bash_aliases), and functions. Sourced after compinit so
+# completions find _comps loaded.
+if [[ -f "$HOME/.config/shell/common.sh" ]]; then
+  . "$HOME/.config/shell/common.sh"
 else
-    echo "~/.zshrc: ~/.config/shell/common.sh is missing; run ONLY_STOW=1 ./bootstrap.sh in the dotfiles repo." >&2
+  echo "~/.zshrc: ~/.config/shell/common.sh is missing; run ONLY_STOW=1 ./bootstrap.sh in the dotfiles repo." >&2
 fi
+
+# Load zsh-syntax-highlighting last so it wraps ZLE widgets added by fzf and atuin.
+_dotfiles_zsh_source "plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
+unset -f _dotfiles_zsh_source

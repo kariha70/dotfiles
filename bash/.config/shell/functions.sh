@@ -15,7 +15,9 @@ _dotfiles_cached_completion() {
     shift
     if [[ -n ${ZSH_VERSION-} ]]; then
         shell="zsh"
-        bin="$(whence -p -- "$1" 2>/dev/null)" || return 0
+        # shellcheck disable=SC2154 # commands is zsh's built-in PATH hash table
+        bin="${commands[$1]-}"
+        [[ -n $bin ]] || return 0
     else
         bin="$(type -P -- "$1" 2>/dev/null)" || return 0
     fi
@@ -77,10 +79,7 @@ y() {
     rm -f -- "$tmp"
 }
 
-# zsh gets extract and web search from Oh My Zsh's plugins of the same name.
-[[ -n ${BASH_VERSION-} ]] || return 0
-
-# Extract any common archive (Oh My Zsh's extract plugin).
+# Extract any common archive (shared by bash and zsh).
 extract() {
     local file
     if (($# == 0)); then
@@ -110,15 +109,17 @@ extract() {
     done
 }
 
-# Search the web from the terminal (Oh My Zsh's web-search plugin).
+# Search the web from the terminal (shared by bash and zsh).
 web_search() {
     local engine="$1" query url opener
     shift
+    [[ -n ${ZSH_VERSION-} ]] && setopt local_options sh_word_split
     query="$(jq -rn --arg q "$*" '$q | @uri')"
     case "$engine" in
         google) url="https://www.google.com/search?q=$query" ;;
-        ddg) url="https://duckduckgo.com/?q=$query" ;;
+        ddg | duckduckgo) url="https://duckduckgo.com/?q=$query" ;;
         github) url="https://github.com/search?q=$query" ;;
+        youtube) url="https://www.youtube.com/results?search_query=$query" ;;
         *)
             echo "web_search: unknown engine '$engine'" >&2
             return 1

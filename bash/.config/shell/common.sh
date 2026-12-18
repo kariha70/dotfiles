@@ -99,6 +99,35 @@ fi
 
 # --- Tool hooks and completions ----------------------------------------------
 
+if command -v fzf &>/dev/null; then
+    _dotfiles_fzf_loaded=0
+    if declare -f _dotfiles_cached_completion >/dev/null 2>&1; then
+        _dotfiles_cached_completion fzf-init fzf "--$_dotfiles_shell"
+        [[ -s "${XDG_CACHE_HOME:-$HOME/.cache}/shell/fzf-init.$_dotfiles_shell" ]] && _dotfiles_fzf_loaded=1
+    elif _dotfiles_fzf_out="$(fzf "--$_dotfiles_shell" 2>/dev/null)" && [[ -n $_dotfiles_fzf_out ]]; then
+        eval "$_dotfiles_fzf_out" || true
+        _dotfiles_fzf_loaded=1
+    fi
+    unset _dotfiles_fzf_out
+    # Fall back to packaged scripts when an older distro fzf (< 0.48) lacks --zsh/--bash.
+    if [[ $_dotfiles_fzf_loaded -eq 0 ]]; then
+        for _dotfiles_fzf_dir in \
+            "${HOMEBREW_PREFIX:+${HOMEBREW_PREFIX}/opt/fzf/shell}" \
+            /usr/share/doc/fzf/examples \
+            /usr/share/fzf \
+            "$HOME/.fzf/shell"; do
+            [[ -n $_dotfiles_fzf_dir && -d $_dotfiles_fzf_dir ]] || continue
+            # shellcheck source=/dev/null
+            [[ -r "$_dotfiles_fzf_dir/completion.$_dotfiles_shell" ]] && . "$_dotfiles_fzf_dir/completion.$_dotfiles_shell"
+            # shellcheck source=/dev/null
+            [[ -r "$_dotfiles_fzf_dir/key-bindings.$_dotfiles_shell" ]] && . "$_dotfiles_fzf_dir/key-bindings.$_dotfiles_shell"
+            break
+        done
+        unset _dotfiles_fzf_dir
+    fi
+    unset _dotfiles_fzf_loaded
+fi
+
 if command -v direnv &>/dev/null; then
     if declare -f _dotfiles_cached_completion >/dev/null 2>&1; then
         _dotfiles_cached_completion direnv-hook direnv hook "$_dotfiles_shell"
@@ -182,6 +211,31 @@ if [[ -f $HOME/.atuin/bin/env ]]; then
     . "$HOME/.atuin/bin/env"
 fi
 if command -v atuin &>/dev/null; then
+    # Pre-generate an RFC 9562 UUIDv7 session ID in-process (Zsh / Bash 5+) to
+    # skip forking `atuin uuid` (~7 ms) on every shell launch.
+    if [[ -z ${ATUIN_SESSION-} || ${ATUIN_SHLVL-} != "$SHLVL" ]]; then
+        _dotfiles_ms=""
+        if [[ -n ${ZSH_VERSION-} ]]; then
+            zmodload -F zsh/datetime p:EPOCHREALTIME 2>/dev/null || true
+        fi
+        if [[ -n ${EPOCHREALTIME-} ]]; then
+            _dotfiles_ms="${EPOCHREALTIME/./}"
+            _dotfiles_ms="${_dotfiles_ms:0:13}"
+        fi
+        if [[ $_dotfiles_ms =~ ^[0-9]{13}$ ]]; then
+            printf -v ATUIN_SESSION '%08x%04x7%03x%04x%04x%04x%04x' \
+                "$(( _dotfiles_ms >> 16 ))" \
+                "$(( _dotfiles_ms & 0xffff ))" \
+                "$(( RANDOM & 0x0fff ))" \
+                "$(( (RANDOM & 0x3fff) | 0x8000 ))" \
+                "$(( ((RANDOM & 0xff) << 8) | (RANDOM & 0xff) ))" \
+                "$(( ((RANDOM & 0xff) << 8) | (RANDOM & 0xff) ))" \
+                "$(( ((RANDOM & 0xff) << 8) | (RANDOM & 0xff) ))"
+            export ATUIN_SESSION
+            export ATUIN_SHLVL="$SHLVL"
+        fi
+        unset _dotfiles_ms
+    fi
     if [[ -n ${ATUIN_NOBIND+x} ]] || ! declare -f _dotfiles_cached_completion >/dev/null 2>&1; then
         eval "$(atuin init "$_dotfiles_shell")" || true
     else
