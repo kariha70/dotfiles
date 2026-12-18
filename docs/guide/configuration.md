@@ -23,6 +23,7 @@ Customize the bootstrap behavior with environment variables, skip flags, and loc
 | `OMARCHY_DEV_ENVS="go bun"` | Omarchy development runtimes. Existing global mise versions are respected. Use `""` for none |
 | `OMARCHY_AI_CLIS="claude codex copilot"` | Omarchy: AI coding CLIs installed with `omarchy install ai cli` (`""` for none) |
 | `AUTO_INSTALL_STOW=0` | Disable automatic `stow` installation when `stow` is missing during the stow step |
+| `DOTFILES_MISE_MODE=shims\|activate` | Default `shims` (0 ms shell startup); set `activate` for full `mise activate` with automatic per-directory `[env]` hooks |
 | `SSH_THEME_ENABLED=0` | Disable temporary OSC 10/11/12 terminal tinting during interactive `ssh` sessions (`SSH_THEME_FOREGROUND`, `SSH_THEME_BACKGROUND`, `SSH_THEME_CURSOR` override `#RRGGBB` colors; automatically skipped in tmux and non-TTY sessions) |
 
 ::: tip Stow-only mode
@@ -42,7 +43,7 @@ Use `SKIP_<STEP>=1` to disable individual bootstrap steps.
 | `SKIP_GIT_PPA` | Opt-in git-core PPA step |
 | `SKIP_GH` | GitHub CLI from the apt repository or Omarchy’s curated installer |
 | `SKIP_SSH` | SSH server setup |
-| `SKIP_OHMYZSH` | Oh My Zsh + plugins + Powerlevel10k |
+| `SKIP_OHMYZSH` | Standalone Zsh plugins + Powerlevel10k |
 | `SKIP_FONTS` | MesloLGS Nerd Font installation |
 | `SKIP_MISE` | mise with the pinned Node.js and Go runtimes and global npm CLIs |
 | `SKIP_BUN` | Bun runtime |

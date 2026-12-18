@@ -71,7 +71,6 @@ branches:
 | Variable | Repository |
 |----------|------------|
 | `HOMEBREW_INSTALL_REF` | [Homebrew/install](https://github.com/Homebrew/install) |
-| `OHMYZSH_REF` | [Oh My Zsh](https://github.com/ohmyzsh/ohmyzsh) |
 | `ZSH_*_REF` | [zsh-autosuggestions](https://github.com/zsh-users/zsh-autosuggestions), [zsh-syntax-highlighting](https://github.com/zsh-users/zsh-syntax-highlighting) |
 | `POWERLEVEL10K*_REF` | [Powerlevel10k](https://github.com/romkatv/powerlevel10k) |
 

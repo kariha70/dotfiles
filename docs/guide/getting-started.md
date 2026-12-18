@@ -33,7 +33,7 @@ The bootstrap script is **idempotent** — safe to re-run at any time. It perfor
 
 - Installs 30+ modern CLI tools (eza, ripgrep, bat, fzf, lazygit, delta, etc.)
 - Sets up development runtimes (Node.js and Go via mise, Rust via rustup, Python via uv, Bun)
-- Installs and configures **Zsh** with Oh My Zsh, Powerlevel10k, and plugins (Linux/macOS)
+- Installs and configures standalone **Zsh** with Powerlevel10k and direct plugins (Linux/macOS)
 - Configures **PowerShell 7** with Starship prompt and PSReadLine (Windows)
 - Symlinks dotfiles into `$HOME` using GNU Stow (Linux/macOS) or PowerShell junctions (Windows)
 - Installs **MesloLGS Nerd Font** for terminal icons
