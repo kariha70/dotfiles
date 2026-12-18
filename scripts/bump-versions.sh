@@ -354,7 +354,6 @@ emit "GIT_CORE_PPA_KEY_FINGERPRINT=${git_core_ppa_fingerprint}"
 # Pinned git refs (override with <NAME>_OVERRIDE).
 refs=()
 for pin in \
-    "OHMYZSH_REF|ohmyzsh/ohmyzsh" \
     "ZSH_AUTOSUGGESTIONS_REF|zsh-users/zsh-autosuggestions" \
     "ZSH_SYNTAX_HIGHLIGHTING_REF|zsh-users/zsh-syntax-highlighting" \
     "POWERLEVEL10K_REF|romkatv/powerlevel10k" \

@@ -9,7 +9,7 @@ source "$SCRIPT_DIR/lib/helpers.sh"
 source_versions "$SCRIPT_DIR"
 
 GIT_FETCH_DEPTH=(--depth=1)
-ZSH_CUSTOM_DIR="${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}"
+ZSH_DATA_DIR="${ZSH_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/zsh}"
 
 install_or_update_repo() {
     local dir="$1" url="$2" label="$3" ref="$4"
@@ -46,14 +46,8 @@ install_or_update_repo() {
     git -C "$dir" checkout --detach FETCH_HEAD >/dev/null
 }
 
-# Install or update Oh My Zsh
-install_or_update_repo "$HOME/.oh-my-zsh" https://github.com/ohmyzsh/ohmyzsh.git "Oh My Zsh" "${OHMYZSH_REF:-}"
-
-# Install zsh-autosuggestions plugin (optional but recommended)
-install_or_update_repo "$ZSH_CUSTOM_DIR/plugins/zsh-autosuggestions" https://github.com/zsh-users/zsh-autosuggestions "zsh-autosuggestions" "${ZSH_AUTOSUGGESTIONS_REF:-}"
-
-# Install zsh-syntax-highlighting plugin (optional but recommended)
-install_or_update_repo "$ZSH_CUSTOM_DIR/plugins/zsh-syntax-highlighting" https://github.com/zsh-users/zsh-syntax-highlighting.git "zsh-syntax-highlighting" "${ZSH_SYNTAX_HIGHLIGHTING_REF:-}"
-
-# Install Powerlevel10k theme
-install_or_update_repo "$ZSH_CUSTOM_DIR/themes/powerlevel10k" https://github.com/romkatv/powerlevel10k.git "Powerlevel10k theme" "${POWERLEVEL10K_REF:-}"
+# Install standalone Zsh plugins and Powerlevel10k (sourced directly by ~/.zshrc
+# without the Oh My Zsh runtime framework).
+install_or_update_repo "$ZSH_DATA_DIR/plugins/zsh-autosuggestions" https://github.com/zsh-users/zsh-autosuggestions "zsh-autosuggestions" "${ZSH_AUTOSUGGESTIONS_REF:-}"
+install_or_update_repo "$ZSH_DATA_DIR/plugins/zsh-syntax-highlighting" https://github.com/zsh-users/zsh-syntax-highlighting.git "zsh-syntax-highlighting" "${ZSH_SYNTAX_HIGHLIGHTING_REF:-}"
+install_or_update_repo "$ZSH_DATA_DIR/themes/powerlevel10k" https://github.com/romkatv/powerlevel10k.git "Powerlevel10k theme" "${POWERLEVEL10K_REF:-}"
