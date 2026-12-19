@@ -165,4 +165,25 @@ bootstrap omarchy
 [[ -f $HOME/.bashrc && ! -L $HOME/.bashrc ]] || fail "stale default bashrc left behind"
 [[ $HOME/.config/ripgreprc -ef $root/omarchy/.config/ripgreprc ]] || fail "stale shared link left behind"
 
+# Omarchy ships agent links to a shared file outside the dotfiles repo.
+export HOME="$tmp/agent-links"
+mkdir -p "$HOME/.agents" "$HOME/.claude"
+shared="$HOME/.agents/AGENTS.md"
+agent="$HOME/.claude/CLAUDE.md"
+echo '# Original instructions' >"$shared"
+ln -s "$shared" "$agent"
+if PATH="$tmp/bin:$PATH" bootstrap omarchy 2>/dev/null; then fail "Stow failure ignored"; fi
+[[ $(readlink "$agent") == "$shared" ]] || fail "rollback lost agent link"
+bootstrap omarchy
+[[ $agent -ef $root/ai/.agents/instructions.md ]] || fail "agent link not migrated"
+grep -Fq '.agents/AGENTS.md' "$agent" || fail "missing Omarchy instructions reference"
+[[ $(cat "$shared") == '# Original instructions' ]] || fail "local instructions changed"
+echo '# Updated instructions' >"$shared"
+bootstrap omarchy
+bootstrap omarchy --uninstall-omarchy
+[[ $(readlink "$agent") == "$shared" && $(cat "$shared") == '# Updated instructions' ]] || fail "agent instructions not restored"
+rm "$agent"
+ln -s "$HOME/custom.md" "$agent"
+if bootstrap omarchy 2>/dev/null; then fail "accepted unrelated agent link"; fi
+
 echo "Omarchy lifecycle checks passed."
