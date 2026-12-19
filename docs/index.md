@@ -17,9 +17,9 @@ features:
   - title: 30+ CLI tools
     details: Installs and configures eza, bat, ripgrep, fd, delta, lazygit, yazi, atuin, zoxide, fzf, Neovim, tmux, and AI coding CLIs.
   - title: SHA256-verified downloads
-    details: Every third-party release asset and installer script is checked against a pinned SHA256 digest and fails closed on mismatch.
+    details: Directly downloaded release assets, fonts, apt keyrings, and installer scripts are checked against pinned SHA256 digests and fail closed on mismatch.
   - title: Tested in CI on every push
-    details: GitHub Actions runs ShellCheck, PSScriptAnalyzer, pin and parity checks, and bootstrap tests on Ubuntu 24.04 and 26.04, Arch Linux, macOS, and Windows.
+    details: GitHub Actions runs ShellCheck, PSScriptAnalyzer, pin and parity checks, Unix bootstrap tests (Ubuntu 24.04 and 26.04, Arch Linux, macOS), and Windows smoke, syntax, and agent-link tests.
   - title: Fast shell startup
     details: Uses mise shims by default, mtime-cached tool init and completions, standalone Zsh plugins, and idle-deferred PowerShell modules.
   - title: GNU Stow and modular installers

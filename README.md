@@ -332,7 +332,7 @@ Unix aliases are split between `bash/.config/shell/aliases-common.sh` (shared by
 
 ## Security
 
-Every third-party download is verified against a pinned SHA256 checksum. If a checksum is missing or does not match, the installer exits immediately with no fallback. Distro packages are authenticated by `apt` or `pacman`.
+Directly downloaded release assets, fonts, apt keyrings, and installer scripts are verified against repository-pinned SHA256 checksums. If a checksum is missing or does not match, the installer exits immediately with no fallback. Package-manager installs (`apt`, `pacman`, Homebrew, `winget`, and `mise`-managed npm CLIs, which install `latest` without repository SHA256 pins) rely on their respective package managers' integrity checks.
 
 Pinned versions and checksums live in `install/versions.env` (Bash) and `install/versions.ps1` (PowerShell). Refresh and validate them with:
 
@@ -374,7 +374,7 @@ Four GitHub Actions workflows run automatically:
 | Workflow | What it checks |
 |----------|----------------|
 | [Lint](https://github.com/kariha70/dotfiles/actions/workflows/lint.yml) | ShellCheck, PSScriptAnalyzer, version-pin validation, and cross-platform CLI parity |
-| [Bootstrap](https://github.com/kariha70/dotfiles/actions/workflows/bootstrap.yml) | Full bootstrap on Ubuntu 24.04 and 26.04, Arch Linux, macOS, and Windows, tool and symlink checks, relocation and profile tests, `test-agent-instructions.ps1`, and idempotency (second bootstrap run) |
+| [Bootstrap](https://github.com/kariha70/dotfiles/actions/workflows/bootstrap.yml) | Full bootstrap, tool and symlink checks, relocation and profile tests, and a second idempotency run on Ubuntu 24.04, Ubuntu 26.04, Arch Linux, and macOS. On Windows, runs `test-agent-instructions.ps1`, a smoke run of `bootstrap.ps1` with installer and link steps skipped, and PowerShell syntax checks |
 | [Bump Versions](https://github.com/kariha70/dotfiles/actions/workflows/bump-versions.yml) | Weekly automated pull request refreshing `install/versions.env` and `install/versions.ps1` |
 | [Deploy Docs](https://github.com/kariha70/dotfiles/actions/workflows/pages.yml) | Builds the VitePress site and deploys it to GitHub Pages |
 

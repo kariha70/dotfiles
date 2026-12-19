@@ -1,6 +1,6 @@
 # Security and integrity
 
-Every third-party download is verified against a pinned SHA256 checksum. If a checksum is missing or does not match, the installer exits immediately with no fallback.
+Directly downloaded release assets, fonts, apt keyrings, and installer scripts are verified against repository-pinned SHA256 checksums. If a checksum is missing or does not match, the installer exits immediately with no fallback. Package-manager installs (`apt`, `pacman`, Homebrew, `winget`, and `mise`-managed npm CLIs, which install `latest` without repository SHA256 pins) rely on their respective package managers' integrity checks.
 
 ## Version pinning
 
@@ -35,7 +35,7 @@ bash scripts/bump-versions.sh
 
 ## Checksum inventory
 
-Every downloaded asset is checked against a pinned variable:
+Each directly downloaded asset is checked against a pinned variable:
 
 | Environment variable | Secures |
 |----------------------|---------|
@@ -79,6 +79,6 @@ Four GitHub Actions workflows validate and maintain the repository:
 | Workflow | Trigger | What it checks |
 |----------|---------|----------------|
 | [Lint](https://github.com/kariha70/dotfiles/actions/workflows/lint.yml) | Push and pull request to `main` | [ShellCheck](https://www.shellcheck.net/), [PSScriptAnalyzer](https://github.com/PowerShell/PSScriptAnalyzer), version-pin validation, and cross-platform CLI parity |
-| [Bootstrap](https://github.com/kariha70/dotfiles/actions/workflows/bootstrap.yml) | Push and pull request to `main` | Full bootstrap, tool checks, symlink checks, relocation and profile tests, and a second idempotency run on Ubuntu 24.04, Ubuntu 26.04, Arch Linux, macOS, and Windows (including `test-agent-instructions.ps1`) |
+| [Bootstrap](https://github.com/kariha70/dotfiles/actions/workflows/bootstrap.yml) | Push and pull request to `main` | Full bootstrap, tool and symlink checks, relocation and profile tests, and a second idempotency run on Ubuntu 24.04, Ubuntu 26.04, Arch Linux, and macOS. On Windows, runs `test-agent-instructions.ps1`, a smoke run of `bootstrap.ps1` with installer and link steps skipped, and PowerShell syntax checks |
 | [Bump Versions](https://github.com/kariha70/dotfiles/actions/workflows/bump-versions.yml) | Weekly schedule and manual dispatch | Refreshes `install/versions.env` and `install/versions.ps1`, opens or updates a pull request, and runs `Lint` and `Bootstrap` against the commit |
 | [Deploy Docs](https://github.com/kariha70/dotfiles/actions/workflows/pages.yml) | Push to `main` touching `docs/` or `package*.json` | Builds the VitePress site with `npm run docs:build` and publishes to GitHub Pages |

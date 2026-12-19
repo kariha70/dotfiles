@@ -40,7 +40,7 @@ The bootstrap scripts are idempotent and safe to rerun. On a default run, bootst
 - Installs MesloLGS NF fonts for terminal icons (skipped on WSL and Omarchy).
 - Configures Git with `delta`, 1Password SSH commit signing when detected, and the `gh` credential helper when detected.
 - Links shared writing instructions (`ai/.agents/instructions.md`) for supported coding agents.
-- Verifies every third-party download against a pinned SHA256 checksum and stops if any checksum fails.
+- Verifies directly downloaded release assets, fonts, apt keyrings, and installer scripts against repository-pinned SHA256 checksums and stops if any checksum fails. Distro packages, Homebrew, `winget`, and `mise`-managed npm CLIs rely on their package managers' integrity checks.
 
 ## Post-install notes
 
