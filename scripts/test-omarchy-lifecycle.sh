@@ -165,4 +165,41 @@ bootstrap omarchy
 [[ -f $HOME/.bashrc && ! -L $HOME/.bashrc ]] || fail "stale default bashrc left behind"
 [[ $HOME/.config/ripgreprc -ef $root/omarchy/.config/ripgreprc ]] || fail "stale shared link left behind"
 
+# Omarchy ships agent links to a shared file outside the dotfiles repo.
+export HOME="$tmp/agent-links"
+mkdir -p "$HOME/.agents" "$HOME/.claude"
+shared="$HOME/.agents/AGENTS.md"
+agent="$HOME/.claude/CLAUDE.md"
+echo '# Original instructions' >"$shared"
+ln -s "$shared" "$agent"
+before=$(snapshot)
+if bootstrap default 2>/dev/null; then fail "default profile adopted Omarchy agent link"; fi
+grep -Fq "Unmanaged link at $agent" "$tmp/log" || fail "unexpected default profile failure"
+[[ $(snapshot) == "$before" ]] || fail "default profile changed agent files"
+if PATH="$tmp/bin:$PATH" bootstrap omarchy 2>/dev/null; then fail "Stow failure ignored"; fi
+grep -Fq 'exit status 42' "$tmp/log" || fail "Stow stub not reached for agent links"
+[[ $(snapshot) == "$before" ]] || fail "agent link rollback changed HOME"
+bootstrap omarchy
+[[ $agent -ef $root/ai/.agents/instructions.md ]] || fail "agent link not migrated"
+grep -Fq '.agents/AGENTS.md' "$agent" || fail "missing Omarchy instructions reference"
+[[ $(cat "$shared") == '# Original instructions' ]] || fail "local instructions changed"
+echo '# Updated instructions' >"$shared"
+bootstrap omarchy
+bootstrap omarchy --uninstall-omarchy
+[[ $(readlink "$agent") == "$shared" && $(cat "$shared") == '# Updated instructions' ]] || fail "agent instructions not restored"
+rm "$agent"
+ln -s "$HOME/custom.md" "$agent"
+if bootstrap omarchy 2>/dev/null; then fail "accepted unrelated agent link"; fi
+
+# Lexically collapsing jump/.. would incorrectly point back to ~/.agents.
+rm "$agent"
+mkdir -p "$tmp/other/child"
+echo '# Other instructions' >"$tmp/other/AGENTS.md"
+ln -s "$tmp/other/child" "$HOME/.agents/jump"
+ln -s "$HOME/.agents/jump/../AGENTS.md" "$agent"
+before=$(snapshot)
+if bootstrap omarchy 2>/dev/null; then fail "adopted link through unrelated directory"; fi
+grep -Fq "Unmanaged link at $agent" "$tmp/log" || fail "unexpected agent link failure"
+[[ $(snapshot) == "$before" ]] || fail "changed unrelated agent link"
+
 echo "Omarchy lifecycle checks passed."

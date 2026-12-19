@@ -33,6 +33,19 @@ def owner(path, packages, stale=False):
     return None
 
 
+def omarchy_agent_link(path, link):
+    """Only adopt Omarchy's shared instructions at declared agent entry points."""
+    source = ROOT / "ai" / path.relative_to(HOME)
+    target = link.parent / os.readlink(link)
+    # Let the filesystem interpret ".." through symlinked directories.
+    # The final AGENTS.md may itself be a link or not exist yet.
+    return (source.is_symlink()
+            and source.resolve() == ROOT / "ai/.agents/instructions.md"
+            and target.name == "AGENTS.md"
+            and target.parent.is_dir() and (HOME / ".agents").is_dir()
+            and target.parent.samefile(HOME / ".agents"))
+
+
 def restore_link(path, target):
     if not path.exists() and not path.is_symlink():
         path.symlink_to(target)
@@ -107,11 +120,14 @@ def run(args):
             suffix = backups.get(key)
             if suffix and suffix.replace("_", "").isdigit():
                 backup = path.with_name(path.name + ".backup." + suffix)
-                if not backup.is_symlink() and backup.exists():
+                if (omarchy_agent_link(path, backup) if backup.is_symlink() else backup.exists()):
                     restore.append((backup, path))
                     del backups[key]
         elif path.is_symlink():
             if owner(path, packages):
+                continue
+            if args.action == "omarchy" and omarchy_agent_link(path, path):
+                save.append(path)
                 continue
             if not owner(path, packages + other, stale=True):
                 raise ValueError(f"Unmanaged link at {path} -> {os.readlink(path)}")

@@ -195,6 +195,12 @@ Agents use `unslop` for all prose, including replies and progress updates.
 They also use `technical-writing` for documentation, pull request descriptions, and commit messages.
 
 The default Unix profile uses the `ai` Stow package. Omarchy links the same file through its overlay.
+
+On Omarchy, keep your local instructions in `~/.agents/AGENTS.md`.
+The shared instructions ask agents to read that file at the start of each session.
+Bootstrap backs up existing agent links to that file and restores them on uninstall.
+You can edit your local instructions without rerunning bootstrap.
+
 Windows links each agent to the shared file. If Windows blocks symlinks, bootstrap creates managed copies. Rerun `bootstrap.ps1` after you edit the shared instructions to refresh those copies.
 
 Install both skills separately in each environment where you run agents. The commands require `npx`.
