@@ -1,16 +1,17 @@
-# Getting Started
+# Getting started
 
-Bootstrap a fresh machine into a fully configured development environment — one command, any platform.
+Bootstrap a machine with one command on Linux, macOS, WSL, or Windows.
 
 ## Prerequisites
 
-- **git** — required to clone the repository
+- **Linux and macOS**: `git` to clone the repository. Configuration steps also require Python 3.8+ and GNU Stow, which the default bootstrap installs automatically (Omarchy ships Python and installs Stow through its package manager).
+- **Windows**: `git`, PowerShell 7+ (`pwsh`), and `winget`.
 
 ::: tip HTTPS clone works without SSH keys
-The clone URL uses HTTPS so it works on fresh machines where SSH keys haven't been set up yet.
+The clone URL uses HTTPS so it works on fresh machines before SSH keys are configured.
 :::
 
-## Linux / macOS / WSL
+## Linux, macOS, and WSL
 
 ```bash
 git clone https://github.com/kariha70/dotfiles.git ~/dotfiles
@@ -25,32 +26,33 @@ Set-Location $HOME\dotfiles
 pwsh -NoLogo -NoProfile -ExecutionPolicy Bypass -File .\bootstrap.ps1
 ```
 
-Restart your shell and you're done. ✨
+Restart your shell to load the new configuration.
 
-## What Bootstrap Does
+## What bootstrap does
 
-The bootstrap script is **idempotent** — safe to re-run at any time. It performs the following:
+The bootstrap scripts are idempotent and safe to rerun. On a default run, bootstrap performs these steps:
 
-- Installs 30+ modern CLI tools (eza, ripgrep, bat, fzf, lazygit, delta, etc.)
-- Sets up development runtimes (Node.js and Go via mise, Rust via rustup, Python via uv, Bun)
-- Installs and configures standalone **Zsh** with Powerlevel10k and direct plugins (Linux/macOS)
-- Configures **PowerShell 7** with Starship prompt and PSReadLine (Windows)
-- Symlinks dotfiles into `$HOME` using GNU Stow (Linux/macOS) or PowerShell junctions (Windows)
-- Installs **MesloLGS Nerd Font** for terminal icons
-- Configures Git with delta pager, SSH signing (1Password), and credential helpers
-- Sets Zsh as the default login shell (Linux/macOS)
-- All third-party downloads are **SHA256-verified** — if a checksum doesn't match, the installer fails immediately
+- Installs 30+ CLI tools (`eza`, `ripgrep`, `bat`, `fzf`, `lazygit`, `delta`, and others listed in [Tools and runtimes](../reference/tools.md)).
+- Installs development runtimes (Node.js and Go through `mise`, Rust through `rustup`, Python through `uv`, and Bun on Unix).
+- Installs standalone Zsh plugins and Powerlevel10k and sets Zsh as the default login shell on the default Linux and macOS profile. On [Omarchy](./platforms.md#omarchy), bootstrap keeps Bash with Starship and layers personal settings on top.
+- Configures PowerShell 7 with Starship and PSReadLine on Windows.
+- Symlinks dotfiles into `$HOME` with GNU Stow on Unix, or with PowerShell symlinks, junctions, or managed copies on Windows.
+- Installs MesloLGS NF fonts for terminal icons (skipped on WSL and Omarchy).
+- Configures Git with `delta`, 1Password SSH commit signing when detected, and the `gh` credential helper when detected.
+- Links shared writing instructions (`ai/.agents/instructions.md`) for supported coding agents.
+- Verifies every third-party download against a pinned SHA256 checksum and stops if any checksum fails.
 
-## Post-Install Notes
+## Post-install notes
 
 ::: warning First-launch tasks
-A few tools require one extra step after bootstrap completes.
+A few tools need one extra step after bootstrap finishes.
 :::
 
 | Tool | Action |
 |------|--------|
-| **Powerlevel10k** | The config wizard runs automatically on first Zsh launch. If it doesn't, run `p10k configure`. |
-| **Node.js / Go** | Pinned versions are installed as mise global defaults. Pin a project with `mise use node@22` (writes `mise.toml`). |
-| **Global npm CLIs** | Add packages to `install/npm-globals.txt` instead of `npm install -g`; mise installs them on every machine and keeps them across Node.js upgrades. Coming from nvm, run `scripts/import-npm-globals.sh` once per machine. |
-| **Rust** | Restart your shell, then verify with `rustc --version` |
-| **Remote SSH** | Install **MesloLGS NF** on your *local* machine for proper icon rendering when connecting to remote hosts |
+| **Powerlevel10k** | The configuration wizard runs on first Zsh launch. Run `p10k configure` if you want to trigger it manually. |
+| **Node.js and Go** | Pinned versions are installed as global `mise` defaults. Pin a project with `mise use node@22`, which writes `mise.toml`. |
+| **Global npm CLIs** | Add packages to `install/npm-globals.txt` instead of running `npm install -g`. `mise` installs them across machines and preserves them across Node.js upgrades. When migrating from `nvm`, run `scripts/import-npm-globals.sh` once per machine. |
+| **Rust** | Restart your shell, then verify with `rustc --version`. |
+| **Remote SSH** | Install MesloLGS NF on your local machine so icons render over SSH. |
+| **Agent skills** | Install the `unslop` and `technical-writing` skills separately with `npx skills add cursor/plugins -g --skill unslop technical-writing`. See [Shared agent instructions](./configuration.md#shared-agent-instructions). |

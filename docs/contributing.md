@@ -1,135 +1,154 @@
 # Contributing
 
-Thanks for considering a contribution! This page covers everything you need to know about working with this repo.
+This guide covers repository layout, shell conventions, testing, and how to add installers or Stow packages.
 
-## Project Structure
+## Project structure
 
-```
+```text
 dotfiles/
-├── bootstrap.sh              # Linux / macOS entry point
-├── bootstrap.ps1             # Windows entry point
-├── bash/                     # Bash config (stowed → ~/)
-├── zsh/                      # Zsh config (stowed → ~/)
-├── git/                      # Git config (stowed → ~/)
-├── vim/                      # Vim config (stowed → ~/)
-├── nvim/                     # Neovim config (stowed → ~/.config/nvim)
-├── tmux/                     # Tmux config (stowed → ~/)
-├── windows/                  # Windows-only configs
-├── install/                  # Modular installers
+├── justfile                        # Maintenance recipes (lint, test, restow, bump, doctor)
+├── bootstrap.sh                    # Linux and macOS entry point
+├── bootstrap.ps1                   # Windows entry point
+├── ai/                             # Shared writing instructions for coding agents
+├── bash/                           # Bash config and shared shell layers (stowed to ~/)
+├── zsh/                            # Standalone Zsh config (stowed to ~/)
+├── git/                            # Git config and shared dotfiles.gitconfig (stowed to ~/)
+├── vim/                            # Vim config (stowed to ~/)
+├── nvim/                           # Neovim LazyVim config (stowed to ~/.config/nvim)
+├── tmux/                           # tmux config (stowed to ~/)
+├── omarchy/                        # Omarchy overlay package (stowed to ~/ on Omarchy)
+├── windows/                        # Windows PowerShell profile and Starship config
+├── install/                        # Modular installers
 │   ├── lib/
-│   │   ├── helpers.sh        # Platform detection, SHA256, downloads
-│   │   └── helpers.ps1       # PowerShell: winget wrapper, link helpers
-│   ├── versions.env          # Pinned versions + SHA256 checksums
-│   ├── versions.ps1          # PowerShell version definitions
-│   ├── Brewfile              # macOS Homebrew manifest
-│   ├── packages.sh           # Core apt/pacman packages
-│   ├── ohmyzsh.sh            # Oh My Zsh + plugins + Powerlevel10k
-│   ├── fonts.sh              # MesloLGS Nerd Font
-│   └── *.sh / *.ps1          # Individual tool installers
+│   │   ├── helpers.sh              # Platform detection, SHA256 verification, install_release
+│   │   ├── releases.sh             # Pinned GitHub release asset definitions
+│   │   ├── omarchy.sh              # Omarchy group, runtime, and AI CLI options
+│   │   ├── stow.py                 # Stow planning, backups, profile migration, rollback
+│   │   ├── hooks.py                # Managed Bash and Git includes for Omarchy
+│   │   └── helpers.ps1             # PowerShell winget wrapper and link helpers
+│   ├── versions.env                # Pinned versions and SHA256 checksums (Bash)
+│   ├── versions.ps1                # Pinned versions and SHA256 checksums (PowerShell)
+│   ├── Brewfile                    # macOS Homebrew manifest
+│   ├── npm-globals.txt             # Global npm CLIs installed through mise
+│   ├── packages.sh                 # Core apt and pacman packages
+│   ├── ohmyzsh.sh                  # Standalone Zsh plugins and Powerlevel10k
+│   ├── fonts.sh                    # MesloLGS NF fonts
+│   └── *.sh, *.ps1                 # Tool, runtime, and profile installers
 ├── scripts/
-│   ├── bump-versions.sh      # Update versions + checksums
-│   ├── bump-versions.ps1     # Sync PS versions from env
-│   └── arch-smoke-test.sh    # Arch bootstrap + idempotency test
+│   ├── bump-versions.sh            # Refresh versions and checksums
+│   ├── bump-versions.ps1           # Sync versions.ps1 from versions.env
+│   ├── check-version-pins.sh       # Validate required pins and file parity
+│   ├── check-tool-parity.sh        # Validate cross-platform CLI parity
+│   ├── check-installed-versions.sh # Confirm installed tools satisfy pinned versions
+│   ├── doctor.sh                   # Check the installed Omarchy overlay and collisions
+│   ├── omarchy-shell.sh            # Benchmark Omarchy Bash startup
+│   ├── arch-smoke-test.sh          # Arch Linux bootstrap and idempotency test
+│   └── test-*.sh, test-*.ps1       # Automated profile, installer, relocation, and agent tests
 ├── .github/
-│   ├── workflows/            # CI: lint + bootstrap smoke tests
+│   ├── workflows/                  # CI: lint, bootstrap, bump-versions, and pages
 │   └── copilot-instructions.md
-├── AGENTS.md                 # AI assistant / contributor guidelines
-└── docs/                     # VitePress documentation site
+├── AGENTS.md                       # AI assistant and contributor guidelines
+└── docs/                           # VitePress documentation site
 ```
 
-Each top-level directory (e.g. `bash/`, `git/`, `zsh/`) mirrors the structure of `$HOME` and is symlinked via [GNU Stow](https://www.gnu.org/software/stow/). Shared shell logic lives in `bash/.config/shell/` and is stowed to `~/.config/shell/`: `common.sh` is sourced at the end of both `.bashrc` and `.zshrc`, and `functions.sh` is shared with the Omarchy overlay.
+Each top-level package directory (`bash/`, `git/`, `vim/`, `zsh/`, `tmux/`, `nvim/`, `ai/`) mirrors the structure of `$HOME` and is symlinked with [GNU Stow](https://www.gnu.org/software/stow/). Shared shell logic lives in `bash/.config/shell/` and is stowed to `~/.config/shell/`. Both `.bashrc` and `.zshrc` source `common.sh` at the end, and the Omarchy overlay symlinks `functions.sh`, `aliases-common.sh`, and `ssh-theme.sh`.
 
-## Coding Style
+## Coding style
 
 ### Shell scripts
 
-- Use Bash with `set -e` and `set -o pipefail` at the top of every script.
-- Keep commands **strictly quoted** — no unquoted variable expansions.
-- Prefer `command -v` checks over `which` for detecting installed tools.
-- Gate OS-specific logic with WSL detection: `grep -qEi "(Microsoft|WSL)" /proc/version`.
+- Start every Bash script with `set -e` and `set -o pipefail`.
+- Quote variable expansions.
+- Check tool availability with `command -v` instead of `which`.
+- Detect platforms with `is_wsl`, `is_macos`, `is_linux`, and `is_omarchy` from `install/lib/helpers.sh`.
 
 ### Filenames
 
-- Lowercase with hyphens (e.g. `release-tools.sh`, `bump-versions.sh`).
+- Use lowercase filenames with hyphens, such as `release-tools.sh` and `bump-versions.sh`.
 
 ### Installer rules
 
 ::: tip Always hard-source helpers.sh
-Every installer **must** source `install/lib/helpers.sh` at the top — never conditionally fall back to inline definitions.
+Source `install/lib/helpers.sh` unconditionally at the top of every installer. Never fall back to inline helper definitions.
 :::
 
-- Use `source_versions "$SCRIPT_DIR"` to load pinned versions and checksums from `versions.env`.
-- Use `download_and_verify` for **all** downloads — never download without SHA256 verification.
-- Keep installers **idempotent**: prefer appending to arrays over rewriting, and guard `sudo` calls with clear messaging.
+- Call `source_versions "$SCRIPT_DIR"` to load pinned versions and checksums from `install/versions.env`.
+- Use `download_and_verify` (or `install_verified_deb` for `.deb` packages) for every third-party download.
+- Add GitHub release tools to `install/lib/releases.sh` (`release_info` and `RELEASE_TOOLS`) instead of writing a new installer script.
+- Gate pinned installers with `pinned_version_satisfied` so bumping a pin upgrades existing machines on rerun.
+- Keep installers idempotent. Append to arrays instead of overwriting them, and guard `sudo` calls with clear messages.
 
-### Linting
+### Linting and automated checks
 
-Run ShellCheck before committing:
+Run linting and the automated test suite before committing:
 
 ```bash
 just lint
 just test
 ```
 
-CI runs ShellCheck and PSScriptAnalyzer automatically on every push and PR. The profile tests use disposable homes. Omarchy tests exercise migration, rollback, package selection and shell hooks. On an Omarchy host they also load the installed Bash defaults to detect collisions. Keep the target lists in `bootstrap.sh` in sync when adding Stow files so migration and rollback can account for them.
+`just lint` runs ShellCheck across `bootstrap.sh`, `install/*.sh`, `install/lib/*.sh`, `scripts/*.sh`, `omarchy/.config/shell/*.sh`, and `bash/.config/shell/*.sh`.
 
-## Commit Conventions
+`just test` runs `just lint` followed by `check-version-pins.sh`, `check-tool-parity.sh`, `test-default-profile.sh`, `test-omarchy-profile.sh`, `test-omarchy-installer.sh`, `test-omarchy-lifecycle.sh`, and `test-stow-relocation.sh`. On Windows, CI also runs `scripts/test-agent-instructions.ps1` and PSScriptAnalyzer.
 
-Use small, focused commits with **imperative mood** subjects and a category prefix:
+The profile tests run in disposable home directories. The Omarchy tests exercise migration, rollback, package selection, and shell hooks. On an Omarchy host, they also load the installed Bash defaults to detect name collisions. Keep the file and directory lists in `bootstrap.sh` updated whenever you add Stow targets so migration and rollback track them.
+
+## Commit conventions
+
+Write small, focused commits with imperative subjects and a category prefix:
 
 | Prefix | Use for |
 |--------|---------|
 | `feat:` | New features or tools |
 | `fix:` | Bug fixes |
-| `chore:` | Maintenance, dependency bumps |
+| `chore:` | Maintenance and version bumps |
 | `docs:` | Documentation changes |
 | `refactor:` | Code restructuring without behavior changes |
 | `perf:` | Performance improvements |
 
-**Examples:**
+Examples:
 
-```
+```text
 feat: add ARM64 support for tool installers
 fix: correct stow target for nvim config
 chore: bump lazygit to v0.42.0
-docs: add VitePress contributing guide
+docs: update contributing helper reference
 refactor: extract download logic into helpers.sh
 ```
 
-Include scope when helpful (e.g. `feat(macos): add Dock autohide default`). PRs should describe what changed, how it was verified, and any user-facing impacts.
+Include a scope when it adds clarity, such as `feat(macos): add Dock autohide default`. Pull request descriptions should state what changed, how you verified it, and any user-facing impact.
 
-## Testing
+## Testing changes
 
-There is no automated test suite — manual verification is required.
+In addition to `just test`, verify installer changes directly on a target machine:
 
-1. **Run the touched installer(s)** directly:
+1. Run the modified installer directly:
+
    ```bash
    bash install/eza.sh
    ```
 
-2. **Test idempotency** — rerun the same script and confirm a clean second pass with no new backups or errors:
+2. Run the same installer a second time to verify idempotency and confirm it produces no new backups or errors:
+
    ```bash
-   bash install/eza.sh   # second run should be a no-op
+   bash install/eza.sh
    ```
 
-3. **Check stow symlinks** in `$HOME`:
+3. Check the resulting symlinks in `$HOME` and confirm no unintended `.bak` backups appear:
+
    ```bash
    ls -l ~/.zshrc ~/.gitconfig ~/.vimrc
    ```
-   Ensure no unintended `.bak` backups appear.
 
-4. **Full bootstrap** when possible:
-   ```bash
-   ./bootstrap.sh
-   ```
+4. Run a full `./bootstrap.sh` when possible.
 
 ::: tip Risky edits
-For changes to fonts, SSH, or login shell logic, test in a **disposable VM or container** first. Document any manual verification steps in your PR.
+Test changes to fonts, SSH, or login shell logic in a disposable VM or container first. Document manual verification steps in your pull request.
 :::
 
-## Installer Pattern
+## Installer pattern
 
-Every installer in `install/` should follow this canonical template:
+Start every installer in `install/` with this template:
 
 ```bash
 #!/bin/bash
@@ -143,46 +162,51 @@ source "$SCRIPT_DIR/lib/helpers.sh"
 source_versions "$SCRIPT_DIR"
 ```
 
-From there, use the helper functions for platform detection, architecture checks, and verified downloads. For example:
+Use the helpers from `install/lib/helpers.sh` for platform checks, architecture normalization, and verified downloads:
 
 ```bash
 if is_wsl; then
-    log_info "Skipping fonts on WSL"
-    exit 0
+	echo "Skipping fonts on WSL."
+	exit 0
 fi
 
 ARCH="$(get_arch)"
 download_and_verify "$URL" "$OUTPUT_FILE" "$EXPECTED_SHA" "tool-name"
 ```
 
-## Key Helper Functions
+## Helper functions
 
-The following functions are provided by `install/lib/helpers.sh`:
+`install/lib/helpers.sh` provides these functions:
 
 | Function | Description |
 |----------|-------------|
-| `is_wsl` | Returns true if running under Windows Subsystem for Linux |
-| `is_macos` | Returns true if running on macOS |
-| `is_linux` | Returns true if running on Linux (including WSL) |
-| `get_arch` | Returns the system architecture (`x86_64` or `aarch64`) |
-| `apt_update_once` | Runs `sudo apt-get update` at most once per session |
-| `pacman_update_once` | Performs one full Arch Linux system upgrade per session |
-| `pacman_install` | Installs signed Arch Linux packages idempotently |
-| `ensure_local_bin` | Creates `~/.local/bin` and ensures it's on `$PATH` |
-| `source_versions` | Sources `versions.env` from the given directory |
-| `download_and_verify` | Downloads a file and verifies its SHA256 checksum; fails if mismatched |
-| `log_info` | Logs an informational message with consistent formatting |
-| `log_warn` | Logs a warning message with consistent formatting |
+| `is_wsl` | Returns 0 on Windows Subsystem for Linux |
+| `is_macos` | Returns 0 on macOS |
+| `is_linux` | Returns 0 on Linux, including WSL |
+| `is_omarchy` | Returns 0 when the Omarchy profile applies |
+| `is_true` | Parses boolean environment variable values (`1`, `true`, `yes`, `y`, `on`) |
+| `get_arch` | Normalizes CPU architecture to `x86_64` or `arm64` |
+| `apt_update_once`, `apt_update_force` | Runs `sudo apt-get update` once per session, or forces a refresh |
+| `pacman_update_once`, `pacman_install` | Performs one Arch Linux system upgrade per session and installs signed packages (delegates to `omarchy pkg add` on Omarchy) |
+| `package_is_installed`, `filter_missing_packages` | Checks installed apt or pacman packages and prints missing ones |
+| `apt_package_available`, `pacman_package_available` | Checks whether a package exists in apt or pacman repositories |
+| `source_versions` | Sources `install/versions.env` relative to the script directory |
+| `sha256_file`, `verify_sha256`, `download_and_verify` | Computes and checks SHA256 digests and fails closed on missing or mismatched pins |
+| `command_version`, `pinned_version_satisfied` | Reads an installed binary version and compares it against a pinned version |
+| `release_info`, `install_release` | Reads asset metadata from `install/lib/releases.sh` and installs a pinned release |
+| `install_verified_deb` | Downloads, verifies, and installs an upstream `.deb` package |
+| `fetch_apt_key`, `install_apt_source` | Verifies an apt GPG key fingerprint and writes its keyring and source entry |
+| `resolve_mise_bin`, `mise_install_npm_tools` | Finds `mise` and installs npm CLIs as mise tools |
+| `load_brew_shellenv` | Loads Homebrew onto `PATH` when `brew` is installed outside the current `PATH` |
+| `append_unique` | Appends a value to an array only if it is not already present |
 
 ::: tip Checksums are mandatory
-Every download **must** have a SHA256 checksum pinned in `install/versions.env`. Use `download_and_verify` — it will fail closed if the checksum is missing or doesn't match. When bumping versions, download the new asset and run `sha256sum` before updating the pin.
+Every third-party download must have a SHA256 checksum pinned in `install/versions.env`. Use `download_and_verify`, which fails closed when a checksum is missing or does not match. When updating versions, run `bash scripts/bump-versions.sh` or compute `sha256sum` on the downloaded asset before updating the pin.
 :::
 
-## AI Assistants
+## AI assistants
 
-This repository includes context files for AI coding assistants:
+This repository includes instruction files for AI coding tools:
 
-- **[`AGENTS.md`](https://github.com/kariha70/dotfiles/blob/main/AGENTS.md)** — repo conventions, coding style, and testing expectations used by AI agents.
-- **[`.github/copilot-instructions.md`](https://github.com/kariha70/dotfiles/blob/main/.github/copilot-instructions.md)** — additional context for GitHub Copilot.
-
-If you're using an AI assistant to contribute, these files provide the necessary context for consistent, high-quality changes.
+- [AGENTS.md](https://github.com/kariha70/dotfiles/blob/main/AGENTS.md) holds repository conventions, coding style, and testing rules.
+- [.github/copilot-instructions.md](https://github.com/kariha70/dotfiles/blob/main/.github/copilot-instructions.md) provides GitHub Copilot repository context.

@@ -2,7 +2,7 @@ import { defineConfig } from 'vitepress'
 
 export default defineConfig({
   title: 'Dotfiles',
-  description: 'Cross-platform dotfiles — one command, any platform, a complete modern dev environment.',
+  description: 'Cross-platform dotfiles with idempotent bootstrap, SHA256-verified downloads, and CI checks.',
   base: '/dotfiles/',
   cleanUrls: true,
   lastUpdated: true,
@@ -11,11 +11,10 @@ export default defineConfig({
     ['meta', { name: 'theme-color', content: '#3b82f6' }],
     ['meta', { property: 'og:type', content: 'website' }],
     ['meta', { property: 'og:title', content: 'kariha70/dotfiles' }],
-    ['meta', { property: 'og:description', content: 'Cross-platform dotfiles with 30+ modern CLI tools, SHA256-verified downloads, and CI-tested bootstrap.' }],
+    ['meta', { property: 'og:description', content: 'Cross-platform dotfiles with 30+ CLI tools, SHA256-verified downloads, and CI-tested bootstrap.' }],
   ],
 
   themeConfig: {
-    logo: '🏠',
     siteTitle: 'Dotfiles',
 
     nav: [
@@ -28,17 +27,17 @@ export default defineConfig({
       {
         text: 'Guide',
         items: [
-          { text: 'Getting Started', link: '/guide/getting-started' },
-          { text: 'Platform Details', link: '/guide/platforms' },
+          { text: 'Getting started', link: '/guide/getting-started' },
+          { text: 'Platform details', link: '/guide/platforms' },
           { text: 'Configuration', link: '/guide/configuration' },
         ],
       },
       {
         text: 'Reference',
         items: [
-          { text: 'Tools & Runtimes', link: '/reference/tools' },
-          { text: 'Aliases & Key Bindings', link: '/reference/aliases' },
-          { text: 'Security & Integrity', link: '/reference/security' },
+          { text: 'Tools and runtimes', link: '/reference/tools' },
+          { text: 'Aliases and key bindings', link: '/reference/aliases' },
+          { text: 'Security and integrity', link: '/reference/security' },
         ],
       },
       {
@@ -60,7 +59,7 @@ export default defineConfig({
 
     footer: {
       message: 'Released under the MIT License.',
-      copyright: 'Copyright © 2025 Kari Michael Hagemeier',
+      copyright: 'Copyright © 2026 Kari Michael Hagemeier',
     },
 
     search: {
