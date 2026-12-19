@@ -21,7 +21,7 @@ features:
   - title: Tested in CI on every push
     details: GitHub Actions runs ShellCheck, PSScriptAnalyzer, pin and parity checks, Unix bootstrap tests (Ubuntu 24.04 and 26.04, Arch Linux, macOS), and Windows smoke, syntax, and agent-link tests.
   - title: Fast shell startup
-    details: Uses mise shims by default, mtime-cached tool init and completions, standalone Zsh plugins, and idle-deferred PowerShell modules.
+    details: Uses mise shims by default, cached tool initialization and completions, standalone Zsh plugins, and on-demand PSFzf loading.
   - title: GNU Stow and modular installers
     details: Manages 7 default Stow packages, an Omarchy overlay package, and independent re-runnable installer scripts.
 ---

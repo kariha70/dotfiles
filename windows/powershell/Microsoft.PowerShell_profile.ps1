@@ -7,78 +7,78 @@ if (-not $env:XDG_DATA_HOME) { $env:XDG_DATA_HOME = "$env:USERPROFILE\.local\sha
 if (-not $env:XDG_CACHE_HOME) { $env:XDG_CACHE_HOME = "$env:USERPROFILE\.cache" }
 if (-not $env:XDG_STATE_HOME) { $env:XDG_STATE_HOME = "$env:USERPROFILE\.local\state" }
 
-$_ripgrepConfig = Join-Path -Path $env:XDG_CONFIG_HOME -ChildPath "ripgreprc"
-if (-not $env:RIPGREP_CONFIG_PATH -and (Test-Path -LiteralPath $_ripgrepConfig)) {
+$_ripgrepConfig = "$env:XDG_CONFIG_HOME\ripgreprc"
+if (-not $env:RIPGREP_CONFIG_PATH -and [IO.File]::Exists($_ripgrepConfig)) {
     $env:RIPGREP_CONFIG_PATH = $_ripgrepConfig
 }
 
-$_cargoBin = Join-Path -Path $env:USERPROFILE -ChildPath ".cargo\bin"
-if (Test-Path -LiteralPath $_cargoBin) {
-    $pathEntries = $env:PATH -split ";"
-    if (-not ($pathEntries | Where-Object { [System.StringComparer]::OrdinalIgnoreCase.Equals($_, $_cargoBin) })) {
-        $env:PATH = "$_cargoBin;$env:PATH"
-    }
+$_cargoBin = "$env:USERPROFILE\.cargo\bin"
+if ([IO.Directory]::Exists($_cargoBin) -and ($env:PATH -split ';') -notcontains $_cargoBin) {
+    $env:PATH = "$_cargoBin;$env:PATH"
 }
 
-# --- Command existence cache (fast PATH lookup, avoids slow module scans and $Error pollution) ---
-$_cmdCache = @{}
-$_cmdPathSnapshot = $null
-$_cmdPathDirs = $null
-$_cmdPathExts = @(".exe", ".cmd", ".bat", ".com")
+# The VS Code PowerShell host redirects its streams even in the interactive console.
+# A child pwsh launched from that console is a separate ConsoleHost.
+$_localProfile = "$env:XDG_CONFIG_HOME\powershell\local.ps1"
+$canUsePSReadLine = $Host.Name -eq 'Visual Studio Code Host'
+if ($Host.Name -eq 'ConsoleHost' -and -not [Console]::IsInputRedirected -and -not [Console]::IsOutputRedirected) {
+    $_pwshArgs = [Environment]::GetCommandLineArgs()
+    $canUsePSReadLine = -not ($_pwshArgs -match '^[-/]noni') -and (
+        $_pwshArgs -match '^[-/]noe' -or
+        -not ($_pwshArgs -match '^[-/](c|command|cwa|commandwithargs|e|ec|enc\w*|f|file)$|\.ps1$')
+    )
+}
+if (-not $canUsePSReadLine -and $env:DOTFILES_POWERSHELL_FULL -ne '1') {
+    if ([IO.File]::Exists($_localProfile)) { . $_localProfile }
+    return
+}
 
-function Resolve-CmdPath {
-    param([string]$Name)
-    if ([string]::IsNullOrWhiteSpace($Name)) {
-        return $null
-    }
-
-    if ($script:_cmdPathSnapshot -ne $env:PATH) {
-        $script:_cmdPathSnapshot = $env:PATH
-        $script:_cmdCache.Clear()
-        $dirs = [System.Collections.Generic.List[string]]::new()
-        $seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
-        foreach ($entry in ($env:PATH -split ";")) {
-            $trimmed = $entry.Trim()
-            if (-not [string]::IsNullOrWhiteSpace($trimmed) -and $seen.Add($trimmed) -and [System.IO.Directory]::Exists($trimmed)) {
-                $dirs.Add($trimmed)
-            }
-        }
-        $script:_cmdPathDirs = $dirs
-    }
-
-    if (-not $script:_cmdCache.ContainsKey($Name)) {
-        $resolved = $null
-        $hasExt = [System.IO.Path]::HasExtension($Name)
-        foreach ($dir in $script:_cmdPathDirs) {
-            $base = [System.IO.Path]::Combine($dir, $Name)
-            if ($hasExt -and [System.IO.File]::Exists($base)) {
-                $resolved = $base
-                break
-            }
-            foreach ($ext in $script:_cmdPathExts) {
-                $candidate = $base + $ext
-                if ([System.IO.File]::Exists($candidate)) {
-                    $resolved = $candidate
+# Walk PATH once per profile load. Each name needs one lookup per directory
+# instead of four probes for possible extensions.
+function Find-ProfileTool {
+    param([string[]]$Names)
+    $found = @{}
+    $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($entry in ($env:PATH -split ';')) {
+        $dir = $entry.Trim().Trim('"')
+        if (-not $dir -or -not $seen.Add($dir) -or -not [IO.Directory]::Exists($dir)) { continue }
+        foreach ($name in $Names) {
+            if ($found.ContainsKey($name)) { continue }
+            try { $files = [IO.Directory]::GetFiles($dir, "$name.*") }
+            catch [IO.IOException], [UnauthorizedAccessException] { break }
+            if (-not $files.Length) { continue }
+            $base = [IO.Path]::Combine($dir, $name)
+            foreach ($ext in '.exe', '.cmd', '.bat', '.com') {
+                if ($files -contains ($base + $ext)) {
+                    $found[$name] = $base + $ext
                     break
                 }
             }
-            if ($null -ne $resolved) { break }
         }
-        $script:_cmdCache[$Name] = $resolved
+        if ($found.Count -eq $Names.Count) { break }
     }
-    return $script:_cmdCache[$Name]
-}
-
-function Test-Cmd {
-    param([string]$Name)
-    return $null -ne (Resolve-CmdPath -Name $Name)
+    return $found
 }
 
 # --- Shell init caching ---
-# Cache slower subprocess-generated init scripts to files, regenerate weekly or on demand via Update-ShellCache.
+# Refresh when the binary changes, or weekly if its timestamp is unavailable.
 $_shellCacheDir = "$env:LOCALAPPDATA\powershell-cache"
-if (-not (Test-Path -LiteralPath $_shellCacheDir)) { New-Item -ItemType Directory -Path $_shellCacheDir -Force | Out-Null }
-$_cacheMaxAge = (Get-Date).AddDays(-7)
+$null = [IO.Directory]::CreateDirectory($_shellCacheDir)
+
+function _Write-ShellCache {
+    param([string]$Path, [string]$Text, [Nullable[datetime]]$Timestamp)
+
+    # A same-directory rename publishes only complete files, even on concurrent starts.
+    $tmpFile = "$Path.$([IO.Path]::GetRandomFileName()).tmp"
+    try {
+        [IO.File]::WriteAllText($tmpFile, $Text)
+        if ($null -ne $Timestamp) { [IO.File]::SetLastWriteTimeUtc($tmpFile, $Timestamp) }
+        [IO.File]::Move($tmpFile, $Path, $true)
+    }
+    finally {
+        [IO.File]::Delete($tmpFile)
+    }
+}
 
 function _Get-InitScript {
     param([string]$Name, [scriptblock]$Generator)
@@ -127,53 +127,36 @@ function _Get-CachedInit {
     param(
         [string]$Name,
         [scriptblock]$Generator,
-        [string]$BinaryName = ""
+        [string]$BinaryPath
     )
-    $cacheFile = Join-Path -Path $_shellCacheDir -ChildPath "$Name.ps1"
-    $tmpFile = "$cacheFile.tmp"
-    $binPath = if ($BinaryName) { Resolve-CmdPath -Name $BinaryName } else { $null }
-    $binMtime = if ($binPath) { [System.IO.File]::GetLastWriteTimeUtc($binPath) } else { $null }
+    $cacheFile = "$_shellCacheDir\$Name.ps1"
+    $binMtime = if ($BinaryPath) { [IO.File]::GetLastWriteTimeUtc($BinaryPath) }
 
-    if (-not [System.IO.File]::Exists($cacheFile)) {
-        $needsRefresh = $true
-    }
-    elseif ($null -ne $binMtime) {
-        $needsRefresh = [System.IO.File]::GetLastWriteTimeUtc($cacheFile) -ne $binMtime
+    # GetLastWriteTimeUtc returns the file time epoch for a missing file.
+    $cacheMtime = [IO.File]::GetLastWriteTimeUtc($cacheFile)
+    $needsRefresh = if ($null -ne $binMtime) {
+        $cacheMtime -ne $binMtime
     }
     else {
-        $needsRefresh = [System.IO.File]::GetLastWriteTime($cacheFile) -lt $_cacheMaxAge
+        $cacheMtime -lt [datetime]::UtcNow.AddDays(-7)
     }
 
     if ($needsRefresh) {
         $initScript = _Get-InitScript -Name $Name -Generator $Generator
         if (-not [string]::IsNullOrWhiteSpace($initScript)) {
             try {
-                Set-Content -LiteralPath $tmpFile -Value $initScript -Encoding utf8NoBOM
-                if ($null -ne $binMtime) {
-                    (Get-Item -LiteralPath $tmpFile).LastWriteTimeUtc = $binMtime
-                }
-                Move-Item -LiteralPath $tmpFile -Destination $cacheFile -Force
+                _Write-ShellCache -Path $cacheFile -Text $initScript -Timestamp $binMtime
             }
             catch {
-                Remove-Item -LiteralPath $tmpFile -Force -ErrorAction Ignore
-                Write-Warning "Skipping cache update for '$Name': $($_.Exception.Message)"
+                # Windows can deny replacement while another shell reads the winning file.
+                if ([IO.File]::GetLastWriteTimeUtc($cacheFile) -eq $cacheMtime) {
+                    Write-Warning "Skipping cache update for '$Name': $($_.Exception.Message)"
+                }
             }
         }
     }
 
-    if (Test-Path -LiteralPath $cacheFile) {
-        $prevErrorAction = $ErrorActionPreference
-        try {
-            $ErrorActionPreference = "Stop"
-            . $cacheFile
-        }
-        catch {
-            Write-Warning "Skipping cached init for '$Name': $($_.Exception.Message)"
-        }
-        finally {
-            $ErrorActionPreference = $prevErrorAction
-        }
-    }
+    if ([IO.File]::Exists($cacheFile)) { return $cacheFile }
 }
 
 function Update-ShellCache {
@@ -182,67 +165,104 @@ function Update-ShellCache {
 }
 
 # --- PSReadLine ---
-# Guard against non-interactive hosts (bootstrap/scripts/redirected output).
-$canUsePSReadLine = $Host.Name -eq "ConsoleHost" -and -not [Console]::IsInputRedirected -and -not [Console]::IsOutputRedirected
+$_shellInits = [ordered]@{}
 if ($canUsePSReadLine) {
     Import-Module PSReadLine -ErrorAction Ignore
 }
 if ($canUsePSReadLine -and (Get-Module -Name PSReadLine)) {
+    # Install Atuin before the first command, even if the shell never goes idle.
+    $_shellInits['atuin'] = { & $_binary init powershell }
     try {
-        # InlineView gives ghost-text suggestions without clashing with Atuin's TUI.
-        Set-PSReadLineOption -PredictionSource HistoryAndPlugin
-        Set-PSReadLineOption -PredictionViewStyle InlineView
+        Set-PSReadLineKeyHandler -Key 'Ctrl+t' -BriefDescription 'Find files' -ScriptBlock {
+            try {
+                # PSFzf's positional arguments are provider, history, location and history args.
+                # Empty chords leave Atuin's Ctrl+R and the other shortcuts alone.
+                Import-Module PSFzf -Global -ArgumentList 'Ctrl+t', '', '', '' -ErrorAction Stop
+                Invoke-FzfPsReadlineHandlerProvider
+            }
+            catch {
+                Write-Warning "Cannot open the PSFzf file picker: $($_.Exception.Message)"
+            }
+        }
         Set-PSReadLineOption -HistorySearchCursorMovesToEnd
         # Atuin owns UpArrow and Ctrl+R for history search -- don't compete.
         Set-PSReadLineKeyHandler -Key Tab -Function MenuComplete
         Set-PSReadLineKeyHandler -Key "Ctrl+f" -Function ForwardWord
+        if (-not [Console]::IsOutputRedirected) {
+            Set-PSReadLineOption -PredictionSource HistoryAndPlugin
+            Set-PSReadLineOption -PredictionViewStyle InlineView
+        }
     }
     catch {
         Write-Verbose "Skipping PSReadLine customization: $($_.Exception.Message)"
     }
 }
 
-# --- Modules (lazy-loaded for faster startup) ---
-$_modulesLoaded = $false
-function _Load-Module {
-    if ($script:_modulesLoaded) { return }
-    $script:_modulesLoaded = $true
+if ($canUsePSReadLine -and $env:DOTFILES_TERMINAL_ICONS -eq '1') {
     Import-Module Terminal-Icons -ErrorAction Ignore
-    Import-Module PSFzf -ErrorAction Ignore
-    if (Get-Command -Name Set-PsFzfOption -ErrorAction Ignore) {
-        # Atuin owns Ctrl+R for history search; PSFzf handles Ctrl+T for file finding only.
-        Set-PsFzfOption -PSReadlineChordProvider "Ctrl+t"
-    }
-
-    # Init Atuin after modules so its keybindings (Ctrl+R, UpArrow) always win.
-    # Bypass cache when ATUIN_NOBIND is set so session bindings stay accurate.
-    if ((Test-Cmd -Name "atuin") -and (Get-Module -Name PSReadLine)) {
-        if (Test-Path -LiteralPath "Env:ATUIN_NOBIND") {
-            $atuinInit = _Get-InitScript -Name "atuin" -Generator { atuin init powershell }
-            if (-not [string]::IsNullOrWhiteSpace($atuinInit)) {
-                . ([scriptblock]::Create($atuinInit))
-            }
-        }
-        else {
-            _Get-CachedInit -Name "atuin" -BinaryName "atuin" -Generator { atuin init powershell }
-        }
-    }
-}
-# Defer module loading until first prompt (interactive console only)
-if ($canUsePSReadLine) {
-    Register-EngineEvent -SourceIdentifier PowerShell.OnIdle -MaxTriggerCount 1 -SupportEvent -Action { _Load-Module } | Out-Null
 }
 
 # --- Shell inits ---
-if (Test-Cmd -Name "zoxide") {
-    _Get-CachedInit -Name "zoxide" -BinaryName "zoxide" -Generator { zoxide init powershell }
+$_shellInits['zoxide'] = { & $_binary init powershell }
+$_shellInits['direnv'] = { & $_binary hook pwsh }
+if ($canUsePSReadLine) {
+    $_shellInits['starship'] = { & $_binary init powershell --print-full-init }
+
+    # Derive the fast prompt from the linked config. Respect a custom STARSHIP_CONFIG.
+    $_fastConfig = "$_shellCacheDir\starship-fast.toml"
+    if ($env:STARSHIP_CONFIG -eq $_fastConfig) { $env:STARSHIP_CONFIG = $null }
+    if ($env:DOTFILES_STARSHIP_FAST -eq '1' -and -not $env:STARSHIP_CONFIG) {
+        $_config = "$env:XDG_CONFIG_HOME\starship.toml"
+        if ([IO.File]::Exists($_config)) {
+            try {
+                $_fastText = [IO.File]::ReadAllText($_config) -replace '(?m)^\$git_status\\\r?\n', ''
+                if (-not [IO.File]::Exists($_fastConfig) -or [IO.File]::ReadAllText($_fastConfig) -cne $_fastText) {
+                    _Write-ShellCache -Path $_fastConfig -Text $_fastText
+                }
+                $env:STARSHIP_CONFIG = $_fastConfig
+            }
+            catch {
+                Write-Warning "Skipping fast Starship prompt: $($_.Exception.Message)"
+            }
+        }
+    }
 }
 
-if (Test-Cmd -Name "direnv") {
-    _Get-CachedInit -Name "direnv" -BinaryName "direnv" -Generator { direnv hook pwsh }
+$_tools = Find-ProfileTool -Names (@($_shellInits.Keys) + @('eza', 'bat', 'code-insiders'))
+foreach ($_tool in $_shellInits.Keys) {
+    $_binary = $_tools[$_tool]
+    if (-not $_binary) { continue }
+
+    # Dot-source at profile scope so functions and module exports outlive startup.
+    $_previousErrorAction = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = 'Stop'
+        if ($_tool -eq 'atuin' -and $null -ne $env:ATUIN_NOBIND) {
+            $_init = _Get-InitScript -Name $_tool -Generator $_shellInits[$_tool]
+            if ($_init) { . ([scriptblock]::Create($_init)) }
+        }
+        else {
+            $_cacheName = if ($_tool -eq 'starship') { 'starship-full' } else { $_tool }
+            $_init = _Get-CachedInit -Name $_cacheName -BinaryPath $_binary -Generator $_shellInits[$_tool]
+            if ($_init) { . $_init }
+        }
+    }
+    catch {
+        Write-Warning "Skipping init for '$_tool': $($_.Exception.Message)"
+    }
+    finally {
+        $ErrorActionPreference = $_previousErrorAction
+    }
 }
 
-if (Test-Cmd -Name "eza") {
+# Starship replaces global:prompt. Keep zoxide tracking without changing Atuin's exit status.
+if ($canUsePSReadLine -and $function:__zoxide_hook) {
+    function Invoke-Starship-PreCommand {
+        $null = __zoxide_hook
+    }
+}
+
+if ($_tools['eza']) {
     Set-Alias -Name ls -Value eza -Option AllScope -Force
 
     function ll {
@@ -258,13 +278,15 @@ if (Test-Cmd -Name "eza") {
     }
 }
 
-if (Test-Cmd -Name "bat") {
+if ($_tools['bat']) {
     Set-Alias -Name cat -Value bat -Option AllScope -Force
 }
 
 function vim { nvim @Args }
 function v { nvim @Args }
 
+# PowerShell resolves its read-only aliases before functions with the same names.
+Remove-Alias -Name gc, gcm, gl, gp -Scope Global -Force -ErrorAction Ignore
 function g { git @Args }
 function gs { git status @Args }
 function ga { git add @Args }
@@ -278,7 +300,7 @@ function gp { git pull @Args }
 
 function lg { lazygit @Args }
 
-if (Test-Cmd -Name "code-insiders") {
+if ($_tools['code-insiders']) {
     function code-p {
         code-insiders --user-data-dir (Join-Path -Path $HOME -ChildPath ".code-data\kariha70") @Args
     }
@@ -345,19 +367,5 @@ function ssh {
     }
 }
 
-if ($canUsePSReadLine -and (Test-Cmd -Name "starship")) {
-    _Get-CachedInit -Name "starship-full" -BinaryName "starship" -Generator { starship init powershell --print-full-init }
-    # Starship replaces global:prompt, so chain zoxide's directory hook via Starship's precmd
-    # to keep directory tracking working without disturbing $? or $LASTEXITCODE for Atuin.
-    if (Test-Path -Path Function:\__zoxide_hook) {
-        function Invoke-Starship-PreCommand {
-            $null = __zoxide_hook
-        }
-    }
-}
-
 # Machine-specific untracked overrides (tokens, work aliases, env vars).
-$_localProfile = Join-Path -Path $env:XDG_CONFIG_HOME -ChildPath "powershell\local.ps1"
-if (Test-Path -LiteralPath $_localProfile) {
-    . $_localProfile
-}
+if ([IO.File]::Exists($_localProfile)) { . $_localProfile }

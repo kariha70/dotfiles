@@ -40,7 +40,7 @@ Each directly downloaded asset is checked against a pinned variable:
 | Environment variable | Secures |
 |----------------------|---------|
 | `<TOOL>_VERSION` and `<TOOL>_SHA256_{x86_64,arm64}` | Pinned release assets in `install/lib/releases.sh`: `just`, `lazygit`, `fzf`, `zoxide`, `delta`, `bat`, `fd`, `hyperfine`, `glow`, `fastfetch`, `atuin`, `yazi`, `superfile`, `herdr`, `mise`, and `neovim` (`tmux` uses `TMUX_SHA256_any` for its source tarball) |
-| `HERDR_WINDOWS_PREVIEW_TAG`, `HERDR_WINDOWS_ASSET`, `HERDR_WINDOWS_BINARY_SHA256_x86_64` | Windows Herdr preview build installed by `install/ai-tools.ps1` |
+| `HERDR_WINDOWS_PREVIEW_TAG`, `HERDR_WINDOWS_ASSET`, `HERDR_WINDOWS_BINARY_SHA256_x86_64` | Windows Herdr preview build installed by `install/herdr.ps1` |
 | `NODE_VERSION`, `GO_VERSION` | Runtimes installed by `mise`, which verifies upstream checksums |
 | `RUSTUP_INSTALLER_SHA256`, `UV_INSTALLER_SHA256`, `BUN_INSTALLER_SHA256`, `HOMEBREW_INSTALLER_SHA256`, `AZURE_CLI_APT_INSTALLER_SHA256` | Upstream installer scripts |
 | `GH_APT_KEYRING_SHA256` | GitHub CLI apt repository keyring |
@@ -54,7 +54,7 @@ Each directly downloaded asset is checked against a pinned variable:
 
 ## Upgrades on rerun
 
-Pinned installers compare the installed version against the pinned version on every run. A missing or older binary is replaced with the pinned release, while a newer user-managed binary is left alone. Bumping a pin and rerunning `./bootstrap.sh` upgrades existing machines. On Windows, `install/ai-tools.ps1` writes the installed Herdr preview tag next to `herdr.exe` so reruns upgrade when `HERDR_WINDOWS_PREVIEW_TAG` changes.
+Pinned installers compare the installed version against the pinned version on every run. A missing or older binary is replaced with the pinned release, while a newer user-managed binary is left alone. Bumping a pin and rerunning `./bootstrap.sh` upgrades existing machines. On Windows, `install/herdr.ps1` writes the installed Herdr preview tag next to `herdr.exe` so reruns upgrade when `HERDR_WINDOWS_PREVIEW_TAG` changes.
 
 ## Pinned Git commits
 

@@ -22,26 +22,18 @@ if ($PSVersionTable.PSVersion.Major -lt 7) {
     throw "PowerShell 7+ is required. Current version: $($PSVersionTable.PSVersion)"
 }
 
-Assert-WingetAvailable
-
 Write-Step "Bootstrapping dotfiles from $DotfilesDir..."
 
 $onlyLink = (Test-EnvFlag -Name "ONLY_LINK") -or (Test-EnvFlag -Name "ONLY_STOW")
 
-$installerSteps = @(
-    @{ Name = "PACKAGES"; Script = "install/packages.ps1" },
-    @{ Name = "GIT_TOOLS"; Script = "install/git-tools.ps1" },
-    @{ Name = "NVM"; Script = "install/nvm.ps1" },
-    @{ Name = "AI_TOOLS"; Script = "install/ai-tools.ps1" },
-    @{ Name = "RUST"; Script = "install/rust.ps1" },
-    @{ Name = "FONTS"; Script = "install/fonts.ps1" },
-    @{ Name = "EXTRAS"; Script = "install/extras.ps1" },
-    @{ Name = "PROFILE"; Script = "install/powershell-profile.ps1" }
-)
-
-foreach ($step in $installerSteps) {
-    $scriptPath = Join-Path -Path $DotfilesDir -ChildPath $step.Script
-    Invoke-InstallerStep -Name $step.Name -ScriptPath $scriptPath -OnlyLinkMode:$onlyLink
+if (-not $onlyLink) {
+    $groups = @(foreach ($name in 'PACKAGES', 'GIT_TOOLS', 'NVM', 'AI_TOOLS', 'RUST', 'EXTRAS') {
+        if (-not (Test-EnvFlag -Name "SKIP_$name")) { $name }
+    })
+    if ($groups.Count) { Install-WingetGroup -Group $groups }
+    if ('AI_TOOLS' -in $groups) { & "$DotfilesDir/install/herdr.ps1" }
+    if (-not (Test-EnvFlag -Name 'SKIP_FONTS')) { & "$DotfilesDir/install/fonts.ps1" }
+    if (-not (Test-EnvFlag -Name 'SKIP_PROFILE')) { & "$DotfilesDir/install/powershell-profile.ps1" }
 }
 
 if ((Test-EnvFlag -Name "SKIP_LINK") -or (Test-EnvFlag -Name "SKIP_STOW")) {

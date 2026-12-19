@@ -43,37 +43,31 @@ if (-not (Test-Path -LiteralPath $fontRegistryPath)) {
     New-Item -Path $fontRegistryPath -Force | Out-Null
 }
 
-$tmpDir = Join-Path -Path $env:TEMP -ChildPath ("dotfiles-fonts-" + [System.Guid]::NewGuid().ToString())
-Ensure-Directory -Path $tmpDir
+$fontRegistry = Get-Item -LiteralPath $fontRegistryPath
 
-try {
-    foreach ($font in $fonts) {
-        $expectedSha = Get-VersionValue -Key $font.ShaKey
-        $destPath = Join-Path -Path $userFontsDir -ChildPath $font.FileName
+foreach ($font in $fonts) {
+    $expectedSha = Get-VersionValue -Key $font.ShaKey
+    $destPath = Join-Path -Path $userFontsDir -ChildPath $font.FileName
 
-        if (Test-Path -LiteralPath $destPath) {
-            $existingHash = (Get-FileHash -LiteralPath $destPath -Algorithm SHA256).Hash.ToLowerInvariant()
-            if ($existingHash -eq $expectedSha.ToLowerInvariant()) {
-                New-ItemProperty -Path $fontRegistryPath -Name $font.RegistryName -Value $font.FileName -PropertyType String -Force | Out-Null
-                Write-Step "Font already installed: $($font.FileName)"
-                continue
-            }
-        }
-
+    if ((Test-Path -LiteralPath $destPath -PathType Leaf) -and
+        (Get-FileHash -LiteralPath $destPath -Algorithm SHA256).Hash -eq $expectedSha) {
+        Write-Step "Font already installed: $($font.FileName)"
+    } else {
         $encodedFileName = [System.Uri]::EscapeDataString($font.FileName)
         $downloadUrl = "$fontBaseUrl/$encodedFileName"
-        $tmpFile = Join-Path -Path $tmpDir -ChildPath $font.FileName
-
-        Invoke-DownloadFile -Url $downloadUrl -Destination $tmpFile
-        Assert-Sha256 -Path $tmpFile -ExpectedHash $expectedSha -Label $font.FileName
-
-        Copy-Item -LiteralPath $tmpFile -Destination $destPath -Force
-        New-ItemProperty -Path $fontRegistryPath -Name $font.RegistryName -Value $font.FileName -PropertyType String -Force | Out-Null
+        $tmpFile = New-TemporaryFile
+        try {
+            Invoke-DownloadFile -Url $downloadUrl -Destination $tmpFile.FullName
+            Assert-Sha256 -Path $tmpFile.FullName -ExpectedHash $expectedSha -Label $font.FileName
+            Copy-Item -LiteralPath $tmpFile.FullName -Destination $destPath -Force
+        } finally {
+            Remove-Item -LiteralPath $tmpFile.FullName -Force
+        }
         Write-Step "Installed font: $($font.FileName)"
     }
-} finally {
-    if (Test-Path -LiteralPath $tmpDir) {
-        Remove-Item -LiteralPath $tmpDir -Recurse -Force
+
+    if ($fontRegistry.GetValue($font.RegistryName) -ne $font.FileName) {
+        New-ItemProperty -Path $fontRegistryPath -Name $font.RegistryName -Value $font.FileName -PropertyType String -Force | Out-Null
     }
 }
 

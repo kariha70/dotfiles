@@ -167,6 +167,12 @@ jobs:
       - name: Test agent instructions in a temporary home
         run: ./scripts/test-agent-instructions.ps1
 
+      - name: Test Windows installers and profile
+        run: |
+          Install-Module Pester -RequiredVersion 5.7.1 -Scope CurrentUser -Force -SkipPublisherCheck
+          Import-Module Pester -RequiredVersion 5.7.1
+          Invoke-Pester -Path ./scripts -CI
+
       - name: Run bootstrap
         run: |
           $env:SKIP_LINK = "1"

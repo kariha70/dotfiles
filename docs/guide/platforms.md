@@ -141,12 +141,12 @@ Some macOS defaults require logging out or restarting to take full effect.
 
 Windows uses `bootstrap.ps1` with `winget` and PowerShell modules.
 
-- Installs tools through `winget` (idempotent on rerun).
+- Checks installed packages once for all enabled groups in `install/packages.psd1`. Uses `Microsoft.WinGet.Client` when available and falls back to `winget list`. With `UPGRADE_PACKAGES=1`, only selected packages with available updates are upgraded.
 - Links dotfiles with symlinks or junctions, falling back to managed copies when link creation is restricted.
 - Tracks managed copies with `.dotfiles-managed` sidecar markers so rerunning `bootstrap.ps1` updates them automatically.
 - Links each coding agent to `ai/.agents/instructions.md`. Rerun `bootstrap.ps1` after editing that file if Windows used managed copies.
-- Configures Starship, PSReadLine predictions, and idle-deferred module loading (`Terminal-Icons`, `PSFzf`, and Atuin).
+- Sets up Atuin history before the first command and loads PSFzf on the first `Ctrl+T`. Terminal-Icons is opt-in. See [Windows profile options](./configuration.md#windows-profile-options).
 
 ::: tip Managed-copy fallback
-When symlinks or junctions are blocked (for example, when Developer Mode is off), bootstrap copies the target file and writes a `.dotfiles-managed` marker next to it. Rerunning `bootstrap.ps1` refreshes managed copies automatically.
+When links are blocked, bootstrap copies the source and writes a `.dotfiles-managed` marker next to the copy. Reruns update managed directories file by file. Local additions stay in place. If a local edit conflicts with a source change, bootstrap backs up the edited file before copying the new version. When a source file disappears, bootstrap removes the copy only if it still matches the previous source.
 :::
