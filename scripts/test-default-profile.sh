@@ -35,6 +35,8 @@ fi
 # A distribution's own ~/.bashrc, which the stowed one replaces.
 mkdir -p "$TEST_HOME/.local/bin"
 echo "# distro bashrc" >"$TEST_HOME/.bashrc"
+mkdir -p "$TEST_HOME/.copilot"
+echo "# Personal instructions" >"$TEST_HOME/.copilot/copilot-instructions.md"
 
 run_bootstrap() {
     HOME="$TEST_HOME" \
@@ -80,6 +82,17 @@ for spec in \
     ".vimrc|vim/.vimrc" ".tmux.conf|tmux/.tmux.conf" ".config/nvim|nvim/.config/nvim"; do
     [ "$TEST_HOME/${spec%%|*}" -ef "$SOURCE_ROOT/${spec#*|}" ] || fail "HOME/${spec%%|*} does not link to ${spec#*|}"
 done
+
+# All agents share one file. Their settings and skills must stay outside the checkout.
+for file in .agents/instructions.md .claude/CLAUDE.md .codex/AGENTS.md \
+    .copilot/copilot-instructions.md .gemini/AGENTS.md .config/opencode/AGENTS.md; do
+    [ ! -L "$TEST_HOME/${file%/*}" ] || fail "HOME/${file%/*} was folded into the repository"
+    [ "$TEST_HOME/$file" -ef "$SOURCE_ROOT/ai/.agents/instructions.md" ] || fail "wrong instructions for $file"
+done
+for skill in unslop technical-writing; do
+    grep -Fq ".agents/skills/$skill/SKILL.md" "$TEST_HOME/.agents/instructions.md" || fail "missing $skill reference"
+done
+grep -Fxq '# Personal instructions' "$TEST_HOME"/.copilot/copilot-instructions.md.backup.* || fail "missing Copilot backup"
 
 # The Omarchy overlay stays out.
 for file in .config/shell/personal.sh .config/git/config .config/git/ignore .config/starship; do

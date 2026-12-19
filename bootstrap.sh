@@ -68,7 +68,7 @@ OMARCHY_CONFIG_STEPS=(
 )
 
 # Configuration packages stowed into $HOME.
-STOW_DIRS=(bash git vim zsh tmux nvim)
+STOW_DIRS=(bash git vim zsh tmux nvim ai)
 OMARCHY_STOW_DIRS=(omarchy)
 
 # Paths that may exist as real files before the first stow; they are backed up.
@@ -81,6 +81,8 @@ CONFLICT_FILES=(
     .config/atuin/config.toml .config/ripgreprc
     .gitconfig .gitignore_global .config/git/dotfiles.gitconfig
     .vimrc .zshrc .zlogin .tmux.conf .config/nvim
+    .agents/instructions.md .claude/CLAUDE.md .codex/AGENTS.md
+    .copilot/copilot-instructions.md .gemini/AGENTS.md .config/opencode/AGENTS.md
 )
 OMARCHY_CONFLICT_FILES=(
     .config/shell/personal.sh .config/shell/blesh.sh .config/shell/functions.sh
@@ -92,7 +94,7 @@ OMARCHY_CONFLICT_FILES=(
 
 # Directories kept as real directories before stowing so GNU Stow links
 # individual files instead of folding the directory into the repository.
-REAL_CONFIG_DIRS=(.config/git .config/atuin .config/shell)
+REAL_CONFIG_DIRS=(.config/git .config/atuin .config/shell .config/opencode .agents .claude .codex .copilot .gemini)
 OMARCHY_REAL_CONFIG_DIRS=(.config/git .config/shell .config/starship .config/atuin)
 
 if is_omarchy; then

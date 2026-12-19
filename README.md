@@ -188,6 +188,28 @@ Individual release tools: `SKIP_<TOOL>=1`, e.g. `SKIP_LAZYGIT`, `SKIP_FZF` (see 
 
 </details>
 
+### Shared agent instructions
+
+The default Unix profile links Codex, Claude Code, GitHub Copilot CLI, Antigravity, and OpenCode to [shared writing instructions](ai/.agents/instructions.md).
+Agents use `unslop` for all prose, including replies and progress updates.
+They also use `technical-writing` for documentation, pull request descriptions, and commit messages.
+
+Install both skills with `npx skills`.
+
+```bash
+npx skills add cursor/plugins -g --skill unslop technical-writing
+```
+
+To update both skills, run this command.
+
+```bash
+npx skills update -g unslop technical-writing
+```
+
+Start a new session after an update. In Copilot CLI, run `/instructions` to check that it found `~/.copilot/copilot-instructions.md`. The repository's `.github/copilot-instructions.md` still applies to this project.
+
+T3 Code stores Antigravity profiles separately. For each profile you want to use, link its `config/AGENTS.md` to `~/.agents/instructions.md` once. The profile directories live under `~/.t3/userdata/providers/antigravity/`.
+
 ### Git Identity
 
 Identity, signing key, and delta settings live in one file shared by every profile, `~/.config/git/dotfiles.gitconfig`; the default profile's `~/.gitconfig` includes it and adds its editor, ignore file, and aliases. The shared file includes `~/.gitconfig.local` for machine-specific overrides (not tracked). Bootstrap auto-configures:
@@ -343,6 +365,7 @@ dotfiles/
 ├── bootstrap.sh                    # 🐧🍎  Linux / macOS entry point
 ├── bootstrap.ps1                   # 💠    Windows entry point
 │
+├── ai/                             # Shared writing instructions for coding agents
 ├── bash/                           # Bash config (stowed → ~/)
 │   ├── .bashrc
 │   ├── .bash_aliases               # Default-profile aliases (bash + zsh)
