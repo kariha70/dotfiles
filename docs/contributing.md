@@ -25,7 +25,8 @@ dotfiles/
 │   │   ├── omarchy.sh              # Omarchy group, runtime, and AI CLI options
 │   │   ├── stow.py                 # Stow planning, backups, profile migration, rollback
 │   │   ├── hooks.py                # Managed Bash and Git includes for Omarchy
-│   │   └── helpers.ps1             # PowerShell winget wrapper and link helpers
+│   │   └── helpers.ps1             # Loads common, link, download, version, and WinGet helpers
+│   ├── packages.psd1               # WinGet package groups, IDs, and optional flags
 │   ├── versions.env                # Pinned versions and SHA256 checksums (Bash)
 │   ├── versions.ps1                # Pinned versions and SHA256 checksums (PowerShell)
 │   ├── Brewfile                    # macOS Homebrew manifest
@@ -89,7 +90,17 @@ just test
 
 `just lint` runs ShellCheck across `bootstrap.sh`, `install/*.sh`, `install/lib/*.sh`, `scripts/*.sh`, `omarchy/.config/shell/*.sh`, and `bash/.config/shell/*.sh`.
 
-`just test` runs `just lint` followed by `check-version-pins.sh`, `check-tool-parity.sh`, `test-default-profile.sh`, `test-omarchy-profile.sh`, `test-omarchy-installer.sh`, `test-omarchy-lifecycle.sh`, and `test-stow-relocation.sh`. On Windows, CI also runs `scripts/test-agent-instructions.ps1` and PSScriptAnalyzer.
+`just test` runs `just lint` followed by `check-version-pins.sh`, `check-tool-parity.sh`, `test-default-profile.sh`, `test-omarchy-profile.sh`, `test-omarchy-installer.sh`, `test-omarchy-lifecycle.sh`, and `test-stow-relocation.sh`.
+
+Run the Windows checks in PowerShell 7 with Pester 5.7.1. CI also runs PSScriptAnalyzer.
+
+```powershell
+Import-Module Pester -RequiredVersion 5.7.1
+Invoke-Pester -Path ./scripts
+./scripts/test-agent-instructions.ps1
+```
+
+Run `pwsh -NoProfile -File ./scripts/benchmark-windows.ps1` in a terminal to measure the profile, first prompt, and module imports in fresh shells. Redirected runs skip the interactive prompt. Add `-IncludeBootstrap` to run the actual installer twice and time both passes. These passes apply changes to your machine and respect the usual skip flags.
 
 The profile tests run in disposable home directories. The Omarchy tests exercise migration, rollback, package selection, and shell hooks. On an Omarchy host, they also load the installed Bash defaults to detect name collisions. Keep the file and directory lists in `bootstrap.sh` updated whenever you add Stow targets so migration and rollback track them.
 

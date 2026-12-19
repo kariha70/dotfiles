@@ -5,7 +5,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LINUX_FILES=("$ROOT_DIR"/install/*.sh)
 MACOS_FILES=("$ROOT_DIR/install/Brewfile" "$ROOT_DIR/install/ai-tools.sh" "$ROOT_DIR/install/mise.sh")
-WINDOWS_FILES=("$ROOT_DIR"/install/*.ps1)
+WINDOWS_FILES=("$ROOT_DIR"/install/*.ps1 "$ROOT_DIR/install/packages.psd1")
 # shellcheck source=../install/lib/releases.sh
 source "$ROOT_DIR/install/lib/releases.sh"
 

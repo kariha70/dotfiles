@@ -93,6 +93,25 @@ Set `SKIP_<STEP>=1` to disable individual bootstrap steps.
 Skipping `STOW` or `LINK` prevents config files from being updated. Skip it only when you manage symlinks manually.
 :::
 
+## Windows profile options
+
+Set these variables before starting `pwsh`. The profile loads `local.ps1` last, after it chooses the startup mode.
+
+| Variable | Effect |
+|----------|--------|
+| `DOTFILES_POWERSHELL_FULL=1` | Load tool hooks and shortcuts in scripts and redirected sessions. By default these sessions load environment settings and local overrides only. |
+| `DOTFILES_TERMINAL_ICONS=1` | Load Terminal-Icons for PowerShell listings in interactive sessions. The `eza` shortcuts include icons independently. |
+| `DOTFILES_STARSHIP_FAST=1` | Omit Git file status from the prompt. Keep the branch and other modules. An explicit `STARSHIP_CONFIG` takes precedence. |
+
+For example, to try the faster prompt in a new shell:
+
+```powershell
+$env:DOTFILES_STARSHIP_FAST = '1'
+pwsh
+```
+
+In interactive shells, `gc`, `gcm`, `gl`, and `gp` invoke the [Git shortcuts](../reference/aliases.md#git-shortcuts). Use `Get-Content`, `Get-Command`, `Get-Location`, and `Get-ItemProperty` for the original PowerShell commands.
+
 ## Local shell overrides
 
 Put machine-specific, untracked exports, aliases, or environment variables in:

@@ -138,10 +138,10 @@ Uses Homebrew and `install/Brewfile` for most tools. If `brew` is missing on App
 
 Bootstrap flow using `winget` and PowerShell modules:
 
-- Installs tools through `winget` (idempotent on rerun).
+- Checks all enabled groups in `install/packages.psd1` against one WinGet inventory per run.
 - Links dotfiles with symlinks or junctions, falling back to managed copies when restricted.
 - Tracks managed copies with `.dotfiles-managed` sidecar markers so reruns refresh them.
-- Configures Starship, PSReadLine predictions, and idle-deferred module loading.
+- Initializes Atuin before the first command and loads PSFzf on the first `Ctrl+T`. [Windows profile options](docs/guide/configuration.md#windows-profile-options) cover the faster Starship prompt, Terminal-Icons, and script shortcuts.
 
 </details>
 
@@ -356,7 +356,7 @@ bash scripts/bump-versions.sh
 | Environment variable | Secures |
 |----------------------|---------|
 | `<TOOL>_VERSION` and `<TOOL>_SHA256_{x86_64,arm64}` | Pinned release assets listed in `install/lib/releases.sh`: `just`, `lazygit`, `fzf`, `zoxide`, `delta`, `bat`, `fd`, `hyperfine`, `glow`, `fastfetch`, `atuin`, `yazi`, `superfile`, `herdr`, `mise`, and `neovim` (`tmux` uses `TMUX_SHA256_any` for its source tarball) |
-| `HERDR_WINDOWS_PREVIEW_TAG`, `HERDR_WINDOWS_ASSET`, `HERDR_WINDOWS_BINARY_SHA256_x86_64` | Windows Herdr preview build installed by `install/ai-tools.ps1` |
+| `HERDR_WINDOWS_PREVIEW_TAG`, `HERDR_WINDOWS_ASSET`, `HERDR_WINDOWS_BINARY_SHA256_x86_64` | Windows Herdr preview build installed by `install/herdr.ps1` |
 | `NODE_VERSION`, `GO_VERSION` | Runtimes installed by `mise`, which verifies their upstream checksums |
 | `RUSTUP_INSTALLER_SHA256`, `UV_INSTALLER_SHA256`, `BUN_INSTALLER_SHA256`, `HOMEBREW_INSTALLER_SHA256`, `AZURE_CLI_APT_INSTALLER_SHA256` | Upstream installer scripts |
 | `GH_APT_KEYRING_SHA256` | GitHub CLI apt repository keyring |
