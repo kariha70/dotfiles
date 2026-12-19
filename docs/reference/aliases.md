@@ -1,74 +1,84 @@
-# Aliases & Key Bindings
+# Aliases and key bindings
 
-Aliases are defined in `bash/.bash_aliases` (sourced by both Bash and Zsh) and
-mirrored as PowerShell functions in the Windows profile. The tables below apply
-to **both** platforms unless noted otherwise.
+Unix aliases are split between two files:
 
-## File Navigation (eza)
+- `bash/.config/shell/aliases-common.sh` holds non-conflicting aliases shared by Bash, Zsh, and Omarchy.
+- `bash/.bash_aliases` holds default-profile aliases whose names Omarchy defines itself (`ls`, `lt`, `t`, `g`, `ga`, `gcm`, `gd`, `c`, `..`, `...`).
 
-| Alias | Command | Description |
-|-------|---------|-------------|
-| `ls` | `eza` | Modern file listing |
-| `ll` | `eza -alF --icons` | Detailed list with icons |
-| `la` | `eza -a --icons` | Show hidden files |
-| `lt` | `eza --tree --level=2 --icons` | Two-level tree view |
+Windows mirrors the cross-platform subset as PowerShell functions and aliases in `windows/powershell/Microsoft.PowerShell_profile.ps1`.
 
-## Git Shortcuts
+## File navigation (`eza`)
 
-| Alias | Command |
-|-------|---------|
-| `g` | `git` |
-| `gs` | `git status` |
-| `ga` | `git add` |
-| `gc` | `git commit` |
-| `gcm` | `git commit -m` |
-| `gd` | `git diff` (rendered by delta with side-by-side view) |
-| `gco` | `git checkout` |
-| `gb` | `git branch` |
-| `gl` | `git log` (pretty graph format) |
-| `gp` | `git pull` |
-| `lg` | `lazygit` |
+| Alias | Unix command | Windows command | Notes |
+|-------|--------------|-----------------|-------|
+| `ls` | `eza` | `eza` | Default Unix profile and Windows (Omarchy keeps its own `ls`) |
+| `ll` | `eza -lah --group-directories-first --icons=auto` | `eza -al --icons --git` | Falls back to `ls -alFh` on Unix without `eza` |
+| `la` | `eza -a --group-directories-first --icons=auto` | `eza -a --icons` | Falls back to `ls -A` on Unix without `eza` |
+| `l` | `eza -F --group-directories-first --icons=auto` | Not defined | Unix only; falls back to `ls -CF` without `eza` |
+| `lt` | `eza --tree --level=2 --icons` | `eza --tree --level=2 --icons` | Default Unix profile and Windows (Omarchy keeps its own `lt`) |
 
-## Tools & Navigation
+## Git shortcuts
 
-| Alias | Command | Description |
-|-------|---------|-------------|
-| `v` / `vim` | `nvim` | Neovim with LazyVim |
-| `y` | `yazi` | Terminal file manager (changes directory on exit) |
-| `cat` | `bat` | Syntax-highlighted output |
-| `z <path>` | `zoxide` | Smart directory jump |
-| `zi` | `zoxide` interactive | Interactive directory picker |
-| `fp` | fzf + bat | Fuzzy find files with bat preview |
-| `fe` | fzf | Fuzzy find environment variables |
-| `t` / `ta` / `tn` | `tmux` / attach / new session | Tmux shortcuts |
-| `c` | `clear` | Clear terminal |
-| `..` / `...` | `cd ..` / `cd ../..` | Quick directory traversal |
-| `k` | `kubectl` | Kubernetes CLI (if installed) |
-| `py` | `python3` | Python shortcut |
-| `code-p` / `code-w` | VS Code Insiders | Profile switching helpers |
+| Alias | Command | Platforms |
+|-------|---------|-----------|
+| `g` | `git` | Default Unix profile, Windows (Omarchy defines its own `g`) |
+| `gs` | `git status` | All |
+| `ga` | `git add` | Default Unix profile, Windows (Omarchy defines its own `ga` worktree function) |
+| `gc` | `git commit` | All |
+| `gcm` | `git commit -m` | Default Unix profile, Windows (Omarchy defines its own `gcm`) |
+| `gd` | `git diff` (paged through delta with side-by-side view) | Default Unix profile, Windows (Omarchy defines its own `gd` worktree function) |
+| `gco` | `git checkout` | All |
+| `gb` | `git branch` | All |
+| `gl` | Pretty graph `git log` | All |
+| `gp` | `git pull` | All |
+| `lg` | `lazygit` | All |
 
-## Key Bindings
+## Tools and navigation
+
+| Alias or function | Command | Platforms | Description |
+|-------------------|---------|-----------|-------------|
+| `v`, `vim` | `nvim` | All | Neovim with LazyVim |
+| `y` | `yazi` wrapper | All | Changes the shell working directory to Yazi's last directory on exit |
+| `cat` | `bat` (or `batcat`) | All | Syntax-highlighted file viewer |
+| `z <path>` | `zoxide` | All | Directory jump |
+| `zi` | `zoxide` interactive | All | Interactive directory picker |
+| `fp` | `fzf` with `bat` preview | Unix | Fuzzy find files with preview |
+| `fe` | `printenv \| fzf` | Unix | Fuzzy find environment variables |
+| `t`, `ta`, `tn` | `tmux`, `tmux attach -t`, `tmux new -s` | Unix | `ta` and `tn` on all Unix profiles; `t` on default profile only (Omarchy owns `t`) |
+| `c` | `clear` | Default Unix profile | Clear terminal (Omarchy owns `c`) |
+| `..`, `...` | `cd ..`, `cd ../..` | Default Unix profile, Windows | Move up one or two directories |
+| `k` | `kubectl` | All | Kubernetes CLI (defined when `kubectl` is installed on Unix) |
+| `py` | `python3` | Unix | Python shortcut |
+| `mkdir` | `mkdir -p` | Unix | Create parent directories automatically |
+| `grep` | `grep --color=auto` | Unix | Colorized grep output |
+| `extract <archive>` | Archive helper function | Unix | Extracts common tar, zip, gz, bz2, xz, zst, 7z, and rar archives |
+| `google`, `ddg`, `web_search` | Browser search helper | Unix | Opens a search query in the default browser |
+| `code-p`, `code-w` | `code-insiders --user-data-dir ...` | All | VS Code Insiders profile launchers (`~/.code-data/kariha70` and `~/.code-data/michag`) |
+
+## Key bindings
 
 | Binding | Action |
 |---------|--------|
 | `Ctrl+R` | Shell history search ([Atuin](https://github.com/atuinsh/atuin)) |
-| `Ctrl+T` | Fuzzy file finder ([fzf](https://github.com/junegunn/fzf) / PSFzf) |
-| `Ctrl+A` | Tmux prefix (replaces default `Ctrl+B`) |
-| `Prefix + r` | Reload tmux configuration |
+| `Ctrl+T` | Fuzzy file finder ([fzf](https://github.com/junegunn/fzf) on Unix, PSFzf on Windows) |
+| `Ctrl+A` | tmux prefix (replaces default `Ctrl+B`) |
+| `Prefix + r` | Reload `~/.tmux.conf` |
+| `Prefix + \|` | Split tmux pane horizontally in the current directory |
+| `Prefix + -` | Split tmux pane vertically in the current directory |
+| `Prefix + H`, `J`, `K`, `L` | Resize tmux pane by 5 cells (repeatable) |
+| `Prefix + S` | Toggle `synchronize-panes` |
 
-## Tmux
+## tmux defaults
 
-The tmux configuration (`tmux/.tmux.conf`) ships with the following defaults:
+`tmux/.tmux.conf` configures these defaults:
 
 | Setting | Value |
 |---------|-------|
 | **Prefix** | `Ctrl+A` |
 | **Mouse** | Enabled |
-| **Window numbering** | Starts at `1` |
-| **Renumber on close** | Yes — closing a window renumbers remaining windows |
-
-::: info Cross-platform aliases
-Aliases work on **Linux/macOS** (via `bash/.bash_aliases`, sourced by both
-`.bashrc` and `.zshrc`) and on **Windows** (equivalent functions in the
-PowerShell profile at `windows/powershell/Microsoft.PowerShell_profile.ps1`).
-:::
+| **Window and pane numbering** | Starts at `1` (`base-index 1`, `pane-base-index 1`) |
+| **Renumber on close** | Enabled (`renumber-windows on`) |
+| **Copy and status keys** | `vi` (`mode-keys vi`, `status-keys vi`) |
+| **History limit** | `10000` lines |
+| **Passthrough** | Disabled (`allow-passthrough off`) to prevent raw OSC leaks into prompts |
+| **Escape time** | `10 ms` locally, `50 ms` over SSH |
