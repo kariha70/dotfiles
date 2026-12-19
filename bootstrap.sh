@@ -68,8 +68,14 @@ OMARCHY_CONFIG_STEPS=(
 )
 
 # Configuration packages stowed into $HOME.
-STOW_DIRS=(bash git vim zsh tmux nvim)
+STOW_DIRS=(bash git vim zsh tmux nvim ai)
 OMARCHY_STOW_DIRS=(omarchy)
+
+AGENT_FILES=(
+    .agents/instructions.md .claude/CLAUDE.md .codex/AGENTS.md
+    .copilot/copilot-instructions.md .gemini/AGENTS.md .config/opencode/AGENTS.md
+)
+AGENT_DIRS=(.config/opencode .agents .claude .codex .copilot .gemini)
 
 # Paths that may exist as real files before the first stow; they are backed up.
 # Add more with EXTRA_CONFLICT_FILES="path1 path2".
@@ -81,6 +87,7 @@ CONFLICT_FILES=(
     .config/atuin/config.toml .config/ripgreprc
     .gitconfig .gitignore_global .config/git/dotfiles.gitconfig
     .vimrc .zshrc .zlogin .tmux.conf .config/nvim
+    "${AGENT_FILES[@]}"
 )
 OMARCHY_CONFLICT_FILES=(
     .config/shell/personal.sh .config/shell/blesh.sh .config/shell/functions.sh
@@ -88,12 +95,13 @@ OMARCHY_CONFLICT_FILES=(
     .config/starship/dotfiles.toml
     .config/atuin/config.toml .config/ripgreprc
     .config/git/dotfiles.gitconfig .config/git/ignore
+    "${AGENT_FILES[@]}"
 )
 
 # Directories kept as real directories before stowing so GNU Stow links
 # individual files instead of folding the directory into the repository.
-REAL_CONFIG_DIRS=(.config/git .config/atuin .config/shell)
-OMARCHY_REAL_CONFIG_DIRS=(.config/git .config/shell .config/starship .config/atuin)
+REAL_CONFIG_DIRS=(.config/git .config/atuin .config/shell "${AGENT_DIRS[@]}")
+OMARCHY_REAL_CONFIG_DIRS=(.config/git .config/shell .config/starship .config/atuin "${AGENT_DIRS[@]}")
 
 if is_omarchy; then
     require_omarchy_config_home

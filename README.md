@@ -81,7 +81,7 @@ Restart your shell and you're done. ✨
 
 Bootstrap uses `apt` on Ubuntu and `pacman` on Arch Linux. Arch-native packages come from the signed official repositories. On Ubuntu, base tools come from apt, while fast-moving tools (fzf, bat, fd, hyperfine, tmux, just, delta, zoxide, lazygit, Neovim, …) use SHA256-verified pinned upstream releases, and gh uses GitHub's official apt repository. Rerunning bootstrap upgrades any pinned tool older than its pin.
 
-- Stows 6 config packages: `bash`, `git`, `vim`, `zsh`, `tmux`, `nvim`
+- The default profile stows `bash`, `git`, `vim`, `zsh`, `tmux`, `nvim`, and `ai`.
 - Sets Zsh as the default login shell
 - SSH server installed and enabled automatically
 - Ubuntu direct downloads support both `x86_64` and `arm64`; official Arch Linux support targets `x86_64`
@@ -187,6 +187,31 @@ Individual release tools: `SKIP_<TOOL>=1`, e.g. `SKIP_LAZYGIT`, `SKIP_FZF` (see 
 `PACKAGES` · `GIT_TOOLS` · `NVM` · `AI_TOOLS` · `RUST` · `FONTS` · `EXTRAS` · `PROFILE` · `LINK` (or `STOW`)
 
 </details>
+
+### Shared agent instructions
+
+Bootstrap sets up [shared writing instructions](ai/.agents/instructions.md) for Codex, Claude Code, GitHub Copilot CLI, Antigravity, and OpenCode on all supported platforms.
+Agents use `unslop` for all prose, including replies and progress updates.
+They also use `technical-writing` for documentation, pull request descriptions, and commit messages.
+
+The default Unix profile uses the `ai` Stow package. Omarchy links the same file through its overlay.
+Windows links each agent to the shared file. If Windows blocks symlinks, bootstrap creates managed copies. Rerun `bootstrap.ps1` after you edit the shared instructions to refresh those copies.
+
+Install both skills separately in each environment where you run agents. The commands require `npx`.
+
+```bash
+npx skills add cursor/plugins -g --skill unslop technical-writing
+```
+
+To update both skills, run this command.
+
+```bash
+npx skills update -g unslop technical-writing
+```
+
+Start a new session after a skill update. You do not need to rerun bootstrap. In Copilot CLI, run `/instructions` to check that it found `~/.copilot/copilot-instructions.md`. The repository's `.github/copilot-instructions.md` still applies to this project.
+
+T3 Code stores Antigravity profiles separately. For each profile you want to use, link its `config/AGENTS.md` to `~/.agents/instructions.md` once. The profile directories live under `~/.t3/userdata/providers/antigravity/`.
 
 ### Git Identity
 
@@ -343,6 +368,7 @@ dotfiles/
 ├── bootstrap.sh                    # 🐧🍎  Linux / macOS entry point
 ├── bootstrap.ps1                   # 💠    Windows entry point
 │
+├── ai/                             # Shared writing instructions for coding agents
 ├── bash/                           # Bash config (stowed → ~/)
 │   ├── .bashrc
 │   ├── .bash_aliases               # Default-profile aliases (bash + zsh)

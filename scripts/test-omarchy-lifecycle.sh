@@ -13,6 +13,8 @@ echo '# original bash' >"$HOME/.bashrc"
 echo 'original nvim' >"$HOME/.config/nvim/init.lua"
 echo 'my-ignore' >"$HOME/.config/git/ignore"
 echo '# local overrides' >"$HOME/.config/shell/local.sh"
+mkdir -p "$HOME/.codex"
+echo '# My instructions' >"$HOME/.codex/AGENTS.md"
 printf '[pull]\n\trebase = true\n' >"$HOME/.config/git/config"
 cp -R "$HOME" "$tmp/original"
 
@@ -56,6 +58,7 @@ if PATH="$tmp/bin:$PATH" bootstrap omarchy 2>/dev/null; then fail "migration fai
 [[ $(snapshot) == "$before" ]] || fail "failed migration changed HOME"
 bootstrap omarchy
 grep -q 'original bash' "$HOME/.bashrc" || fail "bash backup not restored"
+[[ $HOME/.codex/AGENTS.md -ef $root/ai/.agents/instructions.md ]] || fail "lost agent instructions on profile switch"
 cmp "$HOME/.config/nvim/init.lua" "$tmp/original/.config/nvim/init.lua"
 [[ ! -L $HOME/.gitconfig && ! -L $HOME/.tmux.conf ]] || fail "default leftover"
 [[ -L $HOME/.config/shell/blesh.sh ]] || fail "missing ble.sh module"
@@ -113,7 +116,7 @@ mv "$tmp/real" "$HOME/.config/git/config"
 bootstrap omarchy --uninstall-omarchy --dry-run
 [[ $(snapshot) == "$before" ]] || fail "uninstall preview changed files"
 bootstrap omarchy --uninstall-omarchy
-for path in .bashrc .config/git/config .config/git/ignore .config/shell/local.sh .config/nvim/init.lua; do
+for path in .bashrc .config/git/config .config/git/ignore .config/shell/local.sh .config/nvim/init.lua .codex/AGENTS.md; do
     cmp "$HOME/$path" "$tmp/original/$path"
 done
 [[ -z $(find "$HOME" -type l) ]] || fail "managed links left after uninstall"

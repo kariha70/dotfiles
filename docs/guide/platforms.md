@@ -6,7 +6,7 @@ The dotfiles support Linux, macOS, Windows, and WSL — each with platform-speci
 
 Ubuntu 24.04+ and Arch Linux are supported. Bootstrap uses `apt` on Ubuntu and `pacman` on Arch. Arch-native tools come from the signed official repositories. On Ubuntu, fast-moving tools use pinned upstream releases that are **SHA256-verified** before installation and upgraded on rerun when a pin is bumped; gh comes from GitHub's official apt repository.
 
-- Stows **6 config packages**: `bash`, `git`, `vim`, `zsh`, `tmux`, `nvim`
+- The default profile stows `bash`, `git`, `vim`, `zsh`, `tmux`, `nvim`, and `ai`.
 - Sets **Zsh** as the default login shell
 - SSH server installed and enabled automatically
 - Ubuntu direct downloads support **x86_64** and **arm64**
@@ -19,6 +19,8 @@ Every direct-download installer detects the CPU architecture at runtime and fetc
 ## Omarchy
 
 [Omarchy](https://omarchy.org/) is detected automatically (`/usr/share/omarchy`) and gets its own **Omarchy profile**. Omarchy already ships an opinionated, themed setup: bash with starship, mise, zoxide, fzf, eza, Neovim (LazyVim), tmux, a Nerd Font, Node.js, uv, and herdr/pi. The profile keeps all of that and only layers personal settings on top, so `omarchy theme set`, `omarchy refresh`, and `omarchy update` keep working.
+
+Omarchy links the shared agent instructions through its own overlay. It keeps agent settings and installed skills outside the repository.
 
 **What runs**
 
@@ -138,6 +140,7 @@ Parallel bootstrap flow using `winget` and PowerShell modules.
 - Installs tools via **winget** (idempotent — safe to re-run)
 - Links dotfiles with **symlinks/junctions**; falls back to **managed copies** when restricted
 - Managed copies are tracked via **`.dotfiles-managed`** sidecar markers
+- Each agent uses the same source file, `ai/.agents/instructions.md`. Rerun `bootstrap.ps1` to refresh managed copies after you edit the file.
 - Configures **Starship** prompt, **PSReadLine** predictions, and **module lazy-loading**
 
 ::: tip Managed-copy fallback

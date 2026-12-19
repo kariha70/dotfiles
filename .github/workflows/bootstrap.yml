@@ -164,6 +164,9 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
 
+      - name: Test agent instructions in a temporary home
+        run: ./scripts/test-agent-instructions.ps1
+
       - name: Run bootstrap
         run: |
           $env:SKIP_LINK = "1"
