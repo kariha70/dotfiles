@@ -38,6 +38,21 @@ Describe 'Windows PowerShell profile' -Skip:(-not $IsWindows) {
         $result | Should -Be @($true, $true, $true, $true, $true, 'Get-Content,Get-Command,Get-Location,Get-ItemProperty')
     }
 
+    It 'recognizes abbreviated host switches even when the terminal streams are not redirected' {
+        # Exercise the argument decision separately because Pester redirects the child's output.
+        $result = Invoke-ProfileTest {
+            foreach ($option in '-co', '--Comm', '/Comman', '-fi', '-fil', '-en', '-encod', '-ec', '-cwa') {
+                if (Test-InteractivePwsh @('pwsh.exe', '-NoLogo', $option, 'gc file.txt', '-NoExit')) {
+                    throw "Unexpected interactive mode for $option"
+                }
+            }
+            Test-InteractivePwsh @('pwsh.exe', '-NoE', '-co', 'Get-Date')
+            Test-InteractivePwsh @('pwsh.exe', '-NoE', '-NonI', '-co', 'Get-Date')
+            Test-InteractivePwsh @('pwsh.exe', '-Config', 'Example', '-ExecutionPolicy', 'RemoteSigned')
+        }
+        $result | Should -Be @($true, $false, $true)
+    }
+
     It 'opts scripts into the Git shortcuts and keeps cached functions in profile scope' {
         $result = Invoke-ProfileTest -Full {
             function git { $args -join '|' }

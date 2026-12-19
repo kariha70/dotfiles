@@ -17,16 +17,32 @@ if ([IO.Directory]::Exists($_cargoBin) -and ($env:PATH -split ';') -notcontains 
     $env:PATH = "$_cargoBin;$env:PATH"
 }
 
+function Test-InteractivePwsh {
+    param([string[]]$Arguments)
+
+    $noExit = $false
+    foreach ($argument in $Arguments) {
+        if ($argument -match '\.ps1$') { return $noExit }
+        if ($argument -notmatch '^(?:[-\u2013-\u2015]{1,2}|/)(\w+)$') { continue }
+        $key = $Matches[1].ToLowerInvariant()
+        if ($key -like 'noni*') { return $false }
+        if ($key -like 'noe*') { $noExit = $true }
+
+        # pwsh accepts prefixes down to -c, -e and -f. Stop before the command's own arguments.
+        if ('command'.StartsWith($key) -or 'encodedcommand'.StartsWith($key) -or
+            'file'.StartsWith($key) -or $key -in 'ec', 'cwa', 'commandwithargs') {
+            return $noExit
+        }
+    }
+    return $true
+}
+
 # The VS Code PowerShell host redirects its streams even in the interactive console.
 # A child pwsh launched from that console is a separate ConsoleHost.
 $_localProfile = "$env:XDG_CONFIG_HOME\powershell\local.ps1"
 $canUsePSReadLine = $Host.Name -eq 'Visual Studio Code Host'
 if ($Host.Name -eq 'ConsoleHost' -and -not [Console]::IsInputRedirected -and -not [Console]::IsOutputRedirected) {
-    $_pwshArgs = [Environment]::GetCommandLineArgs()
-    $canUsePSReadLine = -not ($_pwshArgs -match '^[-/]noni') -and (
-        $_pwshArgs -match '^[-/]noe' -or
-        -not ($_pwshArgs -match '^[-/](c|command|cwa|commandwithargs|e|ec|enc\w*|f|file)$|\.ps1$')
-    )
+    $canUsePSReadLine = Test-InteractivePwsh -Arguments ([Environment]::GetCommandLineArgs())
 }
 if (-not $canUsePSReadLine -and $env:DOTFILES_POWERSHELL_FULL -ne '1') {
     if ([IO.File]::Exists($_localProfile)) { . $_localProfile }
