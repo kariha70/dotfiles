@@ -417,6 +417,34 @@ function New-DotfileLink {
     }
 }
 
+function New-AgentInstructionLinks {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)]
+        [string]$DotfilesDir,
+        [Parameter(Mandatory)]
+        [string]$HomePath,
+        [Parameter(Mandatory)]
+        [string]$ConfigHome,
+        [string]$Timestamp = (Get-CurrentTimestamp)
+    )
+
+    # Git on Windows can check out the Unix symlinks as plain text.
+    # Link every target directly to the guide so managed copies also get its contents.
+    $source = Join-Path $DotfilesDir "ai/.agents/instructions.md"
+    $targets = @(
+        Join-Path $HomePath ".agents/instructions.md"
+        Join-Path $HomePath ".claude/CLAUDE.md"
+        Join-Path $HomePath ".codex/AGENTS.md"
+        Join-Path $HomePath ".copilot/copilot-instructions.md"
+        Join-Path $HomePath ".gemini/AGENTS.md"
+        Join-Path $ConfigHome "opencode/AGENTS.md"
+    )
+    foreach ($target in $targets) {
+        New-DotfileLink -SourcePath $source -TargetPath $target -Timestamp $Timestamp
+    }
+}
+
 function Invoke-InstallerStep {
     [CmdletBinding()]
     param(

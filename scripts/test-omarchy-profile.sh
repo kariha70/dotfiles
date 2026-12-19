@@ -56,6 +56,8 @@ cat >"$TEST_HOME/.config/git/config" <<'EOF'
 EOF
 echo "-- omarchy nvim" >"$TEST_HOME/.config/nvim/init.lua"
 echo "# omarchy tmux" >"$TEST_HOME/.config/tmux/tmux.conf"
+mkdir -p "$TEST_HOME/.config/opencode"
+echo '{}' >"$TEST_HOME/.config/opencode/opencode.json"
 cp "$TEST_HOME/.bashrc" "$TEST_ROOT/bashrc.orig"
 
 # Stub gh: install/git-config.sh must leave Omarchy's global gh helper alone
@@ -114,6 +116,14 @@ grep -q node_modules "$TEST_HOME/.config/git/ignore" || fail "HOME/.config/git/i
 [ "$(grep -c '>>> dotfiles personal layer >>>' "$TEST_HOME/.bashrc")" = 1 ] || fail "personal layer hook missing from ~/.bashrc"
 [ "$(grep -c 'path = dotfiles.gitconfig' "$TEST_HOME/.config/git/config")" = 1 ] || fail "git include missing"
 [ ! -e "$TEST_ROOT/gh.calls" ] || fail "install/git-config.sh called gh auth setup-git despite Omarchy's global gh helper"
+
+# The overlay shares the default profile's guide without taking over agent state.
+for file in .agents/instructions.md .claude/CLAUDE.md .codex/AGENTS.md \
+    .copilot/copilot-instructions.md .gemini/AGENTS.md .config/opencode/AGENTS.md; do
+    [ ! -L "$TEST_HOME/${file%/*}" ] || fail "HOME/${file%/*} was folded into the repository"
+    [ "$TEST_HOME/$file" -ef "$SOURCE_ROOT/ai/.agents/instructions.md" ] || fail "wrong instructions for $file"
+done
+[ "$(cat "$TEST_HOME/.config/opencode/opencode.json")" = '{}' ] || fail "OpenCode settings changed"
 
 # Git resolves the overlay on top of Omarchy's values.
 git_get() {

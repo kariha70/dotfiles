@@ -35,10 +35,11 @@ if omarchy_group azure && ! is_true "${SKIP_AZURE_CLI:-0}"; then commands+=(az);
 for cmd in "${commands[@]}"; do
     command -v "$cmd" >/dev/null || problem "Missing command: $cmd"
 done
-for dir in git shell starship atuin; do
-    [[ -d $HOME/.config/$dir && ! -L $HOME/.config/$dir ]] || problem "Expected real directory ~/.config/$dir"
+for dir in .config/{git,shell,starship,atuin,opencode} .agents .claude .codex .copilot .gemini; do
+    [[ -d $HOME/$dir && ! -L $HOME/$dir ]] || problem "Expected real directory ~/$dir"
 done
-for src in "$root"/omarchy/.config/{git/*,shell/*.sh,starship/*.toml,atuin/*.toml,ripgreprc}; do
+for src in "$root"/omarchy/.config/{git/*,shell/*.sh,starship/*.toml,atuin/*.toml,ripgreprc,opencode/AGENTS.md} \
+    "$root"/omarchy/{.agents/instructions.md,.claude/CLAUDE.md,.codex/AGENTS.md,.copilot/copilot-instructions.md,.gemini/AGENTS.md}; do
     [[ ${src##*/} != local.sh ]] || continue
     dest="$HOME/${src#"$root/omarchy/"}"
     [[ -L $dest && $dest -ef $src ]] || problem "Missing or incorrect link: $dest"
