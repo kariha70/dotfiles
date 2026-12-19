@@ -417,7 +417,7 @@ function New-DotfileLink {
     }
 }
 
-function New-AgentInstructionLinks {
+function New-AgentInstructionLink {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)]

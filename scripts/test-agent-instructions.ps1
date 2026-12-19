@@ -24,7 +24,7 @@ try {
     Set-ManagedCopySourcePath -TargetPath $codex -SourcePath $source
 
     foreach ($run in 1, 2) {
-        New-AgentInstructionLinks -DotfilesDir $root -HomePath $testHome -ConfigHome $configHome -Timestamp "run$run"
+        New-AgentInstructionLink -DotfilesDir $root -HomePath $testHome -ConfigHome $configHome -Timestamp "run$run"
         foreach ($path in $paths) {
             $target = Join-Path $testHome $path
             if ((Get-Content -LiteralPath $target -Raw) -cne (Get-Content -LiteralPath $source -Raw)) {

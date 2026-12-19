@@ -140,7 +140,7 @@ if ((Test-EnvFlag -Name "SKIP_LINK") -or (Test-EnvFlag -Name "SKIP_STOW")) {
         New-DotfileLink -SourcePath $mapping.Source -TargetPath $mapping.Target -Timestamp $timestamp
     }
 
-    New-AgentInstructionLinks -DotfilesDir $DotfilesDir -HomePath $homePath -ConfigHome $xdgConfigHome -Timestamp $timestamp
+    New-AgentInstructionLink -DotfilesDir $DotfilesDir -HomePath $homePath -ConfigHome $xdgConfigHome -Timestamp $timestamp
 }
 
 # Runs even with ONLY_LINK/ONLY_STOW: only adjusts local ~/.gitconfig.local.
