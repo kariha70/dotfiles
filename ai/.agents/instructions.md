@@ -10,6 +10,5 @@ Preserve technical accuracy, code, and direct quotations.
 Read and apply the following skills when relevant and available.
 
 - When writing or reviewing documentation, pull request descriptions, or commit messages, use `~/.agents/skills/technical-writing/SKILL.md`.
-- Use `~/.agents/skills/writing-for-agents/SKILL.md` in both cases.
-  - You create or edit skills, `AGENTS.md`, or `CLAUDE.md`.
-  - You write to another agent, including when you assign tasks, hand off work, ask follow-up questions, or report results.
+- When creating or editing content intended for agents, use `~/.agents/skills/writing-for-agents/SKILL.md`.
+  This includes documentation, skills, `AGENTS.md`, `CLAUDE.md`, and messages between agents such as task assignments and handoffs.
