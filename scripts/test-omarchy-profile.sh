@@ -327,7 +327,7 @@ echo "run" >>"$TEST_ROOT/fakekubectl.runs"
 echo "# fakekubectl completion"
 EOF
 chmod +x "$LAZY_BIN/fakekubectl"
-touch -d "2026-01-10 00:00:00 UTC" "$LAZY_BIN/fakekubectl"
+TZ=UTC0 touch -t 202601100000 "$LAZY_BIN/fakekubectl"
 XDG_DATA_HOME="$TEST_ROOT/xdg-data" PATH="$LAZY_BIN:$PATH" \
     bash -c '
         source "$1"
@@ -337,7 +337,7 @@ XDG_DATA_HOME="$TEST_ROOT/xdg-data" PATH="$LAZY_BIN:$PATH" \
     ' _ "$SOURCE_ROOT/bash/.config/shell/functions.sh"
 [ "$(wc -l <"$TEST_ROOT/fakekubectl.runs")" -eq 1 ] || fail "lazy completion did not hit cache on second call"
 [ -s "$TEST_ROOT/xdg-data/bash-completion/completions/fakekubectl" ] || fail "lazy completion file missing"
-touch -d "2026-01-20 00:00:00 UTC" "$LAZY_BIN/fakekubectl"
+TZ=UTC0 touch -t 202601200000 "$LAZY_BIN/fakekubectl"
 XDG_DATA_HOME="$TEST_ROOT/xdg-data" PATH="$LAZY_BIN:$PATH" \
     bash -c '
         source "$1"
@@ -345,7 +345,7 @@ XDG_DATA_HOME="$TEST_ROOT/xdg-data" PATH="$LAZY_BIN:$PATH" \
         _dotfiles_lazy_bash_completion fakekubectl fakekubectl completion bash
     ' _ "$SOURCE_ROOT/bash/.config/shell/functions.sh"
 [ "$(wc -l <"$TEST_ROOT/fakekubectl.runs")" -eq 2 ] || fail "lazy completion did not refresh after newer binary mtime"
-touch -d "2026-01-15 00:00:00 UTC" "$LAZY_BIN/fakekubectl"
+TZ=UTC0 touch -t 202601150000 "$LAZY_BIN/fakekubectl"
 XDG_DATA_HOME="$TEST_ROOT/xdg-data" PATH="$LAZY_BIN:$PATH" \
     bash -c '
         source "$1"

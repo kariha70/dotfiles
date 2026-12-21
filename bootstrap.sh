@@ -231,15 +231,15 @@ for step in "${INSTALL_STEPS[@]}"; do
     fi
 done
 
-# Shared VS Code Insiders user data directories (only when installed).
-if (( ! DRY_RUN )) && command -v code-insiders >/dev/null 2>&1; then
-    mkdir -p "$HOME/.code-data/kariha70" "$HOME/.code-data/michag"
-fi
-
 if is_true "${SKIP_STOW:-0}"; then
     echo "Skipping stow (via SKIP_STOW)."
 else
     stow_configs
+fi
+
+# Shared VS Code Insiders user data directories (only when installed).
+if (( ! DRY_RUN )) && command -v code-insiders >/dev/null 2>&1; then
+    mkdir -p "$HOME/.code-data/kariha70" "$HOME/.code-data/michag"
 fi
 
 for step in "${CONFIG_STEPS[@]}"; do

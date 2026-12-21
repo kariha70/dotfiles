@@ -6,7 +6,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 bin="$tmp/bin"
 mkdir -p "$bin" "$tmp/home"
-for command in bash dirname uname grep awk jq rm; do
+for command in bash dirname uname grep awk jq rm ln true; do
     ln -s "$(type -P "$command")" "$bin/$command"
 done
 cat >"$bin/pacman" <<'STUB'
@@ -37,7 +37,7 @@ STUB
 cat >"$bin/omarchy-pkg-add-curated" <<'STUB'
 #!/bin/bash
 echo "curated $*" >>"$LOG"
-/bin/ln -s /bin/true "${0%/*}/gh"
+ln -s true "${0%/*}/gh"
 STUB
 cat >"$bin/sudo" <<'STUB'
 #!/bin/bash

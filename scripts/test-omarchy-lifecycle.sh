@@ -88,8 +88,10 @@ bootstrap omarchy
 [[ $(snapshot) == "$before" ]] || fail "restow was not idempotent"
 
 # Repair partial blocks and recognize includes written by older releases.
-sed -i '/source .*personal.sh/d' "$HOME/.bashrc"
-sed -i '/path = dotfiles.gitconfig/d' "$HOME/.config/git/config"
+sed '/source .*personal.sh/d' "$HOME/.bashrc" >"$tmp/bashrc"
+mv "$tmp/bashrc" "$HOME/.bashrc"
+sed '/path = dotfiles.gitconfig/d' "$HOME/.config/git/config" >"$tmp/config"
+mv "$tmp/config" "$HOME/.config/git/config"
 bootstrap omarchy
 [[ $(snapshot) == "$before" ]] || fail "hook repair failed"
 cp "$tmp/original/.config/git/config" "$HOME/.config/git/config"
